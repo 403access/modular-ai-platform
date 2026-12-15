@@ -157,10 +157,54 @@ kommerziellen Angeboten definieren – als Vertrauensbasis für Community, Kunde
 vor dem ersten öffentlichen Release juristisch zu prüfen. Risiko: Open-Core-Kannibalisierung
 (R-07) → Enterprise-Wert klar an Organisationsthemen (ACL-Sync, Audit, Support, HA) knüpfen.
 
+## H3.5 – Nicht-funktionale Anforderungen & Produktqualität
+
+**Ziel:** Qualität messbar machen: Sicherheit, Datenschutz, Performance, Verfügbarkeit,
+Skalierbarkeit, Betriebbarkeit, Barrierefreiheit, Portabilität und Kosten erhalten konkrete
+Zielwerte und Prüfmethoden.
+
+**Umfang:**
+
+- NFR-Katalog in acht Kategorien mit Zielwerten für MVP (G1) und Enterprise (G2), Prüfmethode
+  und zugehörigem Gate.
+- Priorisierungsregeln bei Zielkonflikten (z. B. Sicherheit vor Latenz).
+- Verzahnung mit dem Evaluationsframework (H2.3) und den Betriebs-/Security-Konzepten (H4.7, H7).
+- Abnahmekriterien für die Usability- und Barrierefreiheitsprüfung.
+
+**Lieferobjekt:** [Nicht-funktionale Anforderungen & Qualitätsziele](../produktarchitektur/06-nfr-und-qualitaetsziele.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede NFR ist mit Zielwert, Prüfmethode und Gate versehen.
+- [x] Sicherheits- und ACL-Anforderungen sind harte Gates, keine „Best Effort“-Ziele.
+- [x] Zielkonflikte und Prioritäten sind eindeutig geregelt.
+- [x] NFRs sind mit H2.3-Metriken und H7-Betriebskonzept konsistent.
+
+**Abhängigkeiten/Risiken:** Zielwerte hängen von Referenzhardware ab und werden nach den ersten
+Lasttests (H5.5) kalibriert. Risiko: Zu ehrgeizige Enterprise-Ziele im MVP → klare Trennung
+zwischen MVP- und Enterprise-Zielen; keine stillen Absenkungen.
+
+## Exit-Kriterien H3
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| Produktarchitektur und Module M1–M10 | `docs/produktarchitektur/01-…`, `02-…` | [x] |
+| Rollen-, Mandanten- und ACL-Konzept | `docs/produktarchitektur/03-rollen-und-berechtigungen.md` | [x] |
+| Fünf User Journeys mit Abnahmeszenarien | `docs/produktarchitektur/04-user-journeys.md` | [x] |
+| Editions- und Open-Core-Modell | `docs/produktarchitektur/05-editions-und-packaging.md` | [x] |
+| NFR-Katalog mit Zielwerten und Gates | `docs/produktarchitektur/06-nfr-und-qualitaetsziele.md` | [x] |
+| Verzahnung mit H4 (Technik) vorbereitet | Offene ADR-Punkte in H4.1 | [ ] (mit H4) |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H2 – Discovery & Validierung](./03-h2-discovery-und-validierung.md)
 - [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md)
 - [Module & Fähigkeiten](../produktarchitektur/02-module-und-faehigkeiten.md)
+- [Rollen, Mandanten & Berechtigungen](../produktarchitektur/03-rollen-und-berechtigungen.md)
+- [User Journeys](../produktarchitektur/04-user-journeys.md)
+- [Editions & Packaging](../produktarchitektur/05-editions-und-packaging.md)
+- [Nicht-funktionale Anforderungen](../produktarchitektur/06-nfr-und-qualitaetsziele.md)
+- [Evaluationsframework](../validierung/03-evaluationsframework.md)
+- [H4 – Technische Architektur & ADRs](./05-h4-technische-architektur.md)
 - [Projektübersicht](../intro.md)
