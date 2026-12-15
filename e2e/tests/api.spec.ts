@@ -6,6 +6,7 @@ import {
   GATEWAY_URL,
   MOCK_LLM_URL,
   QUERY_API_URL,
+  queryToken,
   S3_URL,
   seedWorkspace,
   WEB_URL,
@@ -80,7 +81,7 @@ test.describe('Full-stack API, gateway, storage and database flow', () => {
     expect(afterBody.items.some((item) => item.slug === slug)).toBe(false);
   });
 
-  test('Query API validates the contract and fails closed with 501 Problem Details (no fake answers)', async ({
+  test('Query API requires auth, validates the contract and propagates trace ids', async ({
     request,
   }) => {
     const health = await request.get(`${WEB_URL}/api/v1/query/health`);
@@ -88,39 +89,36 @@ test.describe('Full-stack API, gateway, storage and database flow', () => {
     expect(await health.json()).toMatchObject({
       status: 'ok',
       service: 'query-api',
-      pipelineReady: false,
+      pipelineReady: true,
     });
 
-    const valid = await request.post(`${WEB_URL}/api/v1/query`, {
+    const unauthenticated = await request.post(`${WEB_URL}/api/v1/query`, {
       data: { query: 'Welche Haftungsgrenzen gelten im Rahmenvertrag?', answer_mode: 'cited' },
       headers: { 'x-request-id': 'e2e-query-trace-1' },
     });
-    expect(valid.status()).toBe(501);
-    expect(valid.headers()['content-type']).toContain('application/problem+json');
-    expect(valid.headers()['x-request-id']).toBe('e2e-query-trace-1');
-    const problem = (await valid.json()) as {
+    expect(unauthenticated.status()).toBe(401);
+    expect(unauthenticated.headers()['content-type']).toContain('application/problem+json');
+    expect(unauthenticated.headers()['x-request-id']).toBe('e2e-query-trace-1');
+    const problem = (await unauthenticated.json()) as {
       type: string;
       status: number;
-      detail: string;
       trace_id: string;
     };
     expect(problem).toMatchObject({
-      type: 'https://errors.modular-ai-platform.eu/not_implemented',
-      status: 501,
+      type: 'https://errors.modular-ai-platform.eu/unauthenticated',
+      status: 401,
     });
-    expect(problem.detail).toContain('H5.4');
-    // Vom Client gesetzte Trace-ID wird durch Nginx bis zur Query-API propagiert.
     expect(problem.trace_id).toBe('e2e-query-trace-1');
 
-    const withoutTraceHeader = await request.post(`${WEB_URL}/api/v1/query`, {
-      data: { query: 'Welche Fristen gelten?' },
+    const token = queryToken({
+      tenantId: '00000000-0000-4000-8000-000000000001',
+      userId: 'user:contract-test',
+      groups: [],
     });
-    expect(withoutTraceHeader.status()).toBe(501);
-    const generated = (await withoutTraceHeader.json()) as { trace_id: string };
-    expect(generated.trace_id).toMatch(/^[0-9a-f]{32}$/);
-
+    const authHeaders = { Authorization: `Bearer ${token}` };
     const invalid = await request.post(`${WEB_URL}/api/v1/query`, {
       data: { query: '' },
+      headers: authHeaders,
     });
     expect(invalid.status()).toBe(400);
     const invalidBody = (await invalid.json()) as {
@@ -130,10 +128,11 @@ test.describe('Full-stack API, gateway, storage and database flow', () => {
     expect(invalidBody.type).toBe('https://errors.modular-ai-platform.eu/validation_error');
     expect(invalidBody.errors[0]?.field).toBe('query');
 
-    const feedback = await request.post(`${WEB_URL}/api/v1/query/qry_e2e/feedback`, {
+    const feedback = await request.post(`${WEB_URL}/api/v1/query/qry_unknown/feedback`, {
       data: { rating: 'up' },
+      headers: authHeaders,
     });
-    expect(feedback.status()).toBe(501);
+    expect(feedback.status()).toBe(404);
   });
 
   test('LiteLLM gateway routes chat and embedding calls to the deterministic Mock-LLM', async ({

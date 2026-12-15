@@ -36,6 +36,29 @@ describe('mock-llm', () => {
     expect(body.usage.total_tokens).toBeGreaterThan(0);
   });
 
+  test('chat completions ground answers in numbered context chunks with citation marker', async () => {
+    const app = createMockLlmApp();
+    const response = await app.request(
+      '/v1/chat/completions',
+      post({
+        model: 'mock-chat',
+        messages: [
+          { role: 'system', content: 'Antworte nur mit Kontext und zitiere [n].' },
+          {
+            role: 'user',
+            content:
+              'Frage: Welche Haftung gilt?\nKontext:\n[1] Die Haftung ist auf zwölf Monatsentgelte begrenzt.\nQuelle: Rahmenvertrag',
+          },
+        ],
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { choices: Array<{ message: { content: string } }> };
+    expect(body.choices[0]?.message.content).toBe(
+      'Die Haftung ist auf zwölf Monatsentgelte begrenzt. [1]',
+    );
+  });
+
   test('embeddings are deterministic, normalized and respect dimension', async () => {
     const first = deterministicEmbedding('Haftung Rahmenvertrag', 16);
     const second = deterministicEmbedding('Haftung Rahmenvertrag', 16);
@@ -70,6 +93,21 @@ describe('mock-llm', () => {
 
     const invalid = await app.request('/v1/rerank', post({ query: 'x' }));
     expect(invalid.status).toBe(400);
+  });
+
+  test('rerank ignores stopwords for unrelated questions (no false evidence)', async () => {
+    const app = createMockLlmApp();
+    const response = await app.request(
+      '/v1/rerank',
+      post({
+        query: 'Wie hoch war der Umsatz des Unternehmens im Jahr 2019?',
+        documents: ['Der Rahmenvertrag verlängert sich um zwölf Monate.'],
+      }),
+    );
+    const body = (await response.json()) as {
+      results: Array<{ relevance_score: number }>;
+    };
+    expect(body.results[0]?.relevance_score).toBe(0);
   });
 
   test('streaming requests are rejected explicitly and unknown routes return 404', async () => {

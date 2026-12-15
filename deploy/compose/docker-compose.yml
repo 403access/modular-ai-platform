@@ -145,6 +145,12 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       MAP_VERSION: ${MAP_VERSION:-0.1.0}
       QUERY_API_PORT: 8000
+      QUERY_API_TOKEN_SECRET: ${QUERY_API_TOKEN_SECRET:-map-dev-query-token-secret-change-me}
+      AI_GATEWAY_URL: http://litellm:4000
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-mock-embed}
+      QUERY_CHAT_MODEL: ${QUERY_CHAT_MODEL:-mock-chat}
+      QUERY_RERANK_MODEL: ${QUERY_RERANK_MODEL:-mock-rerank}
       DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
     ports:
       - "${QUERY_API_PORT:-8002}:8000"
@@ -153,6 +159,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      litellm:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       <<: *app-healthcheck

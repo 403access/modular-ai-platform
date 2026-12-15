@@ -35,15 +35,75 @@ function approximateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
 }
 
+const MOCK_STOPWORDS = new Set([
+  'der',
+  'die',
+  'das',
+  'den',
+  'dem',
+  'des',
+  'ein',
+  'eine',
+  'einen',
+  'einem',
+  'einer',
+  'und',
+  'oder',
+  'ist',
+  'sind',
+  'war',
+  'im',
+  'in',
+  'am',
+  'an',
+  'auf',
+  'für',
+  'von',
+  'zu',
+  'mit',
+  'bei',
+  'bis',
+  'aus',
+  'als',
+  'wie',
+  'welche',
+  'welcher',
+  'welches',
+  'gilt',
+  'laut',
+  'wird',
+  'werden',
+  'sich',
+  'nur',
+  'auch',
+  'nach',
+  'über',
+  'vor',
+  'the',
+  'and',
+  'or',
+  'is',
+  'are',
+  'was',
+  'for',
+  'with',
+  'what',
+  'which',
+  'how',
+  'to',
+  'of',
+  'a',
+  'an',
+]);
+
 function tokenize(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .replaceAll('ß', 'ss')
-      .split(/[^a-z0-9äöü]+/u)
-      .map((token) => token.replace(/[äöü]/g, (char) => ({ ä: 'a', ö: 'o', ü: 'u' })[char] ?? char))
-      .filter((token) => token.length >= 2),
-  );
+  const tokens = text
+    .toLowerCase()
+    .replaceAll('ß', 'ss')
+    .split(/[^a-z0-9äöü]+/u)
+    .map((token) => token.replace(/[äöü]/g, (char) => ({ ä: 'a', ö: 'o', ü: 'u' })[char] ?? char))
+    .filter((token) => token.length >= 2 && !MOCK_STOPWORDS.has(token));
+  return new Set(tokens);
 }
 
 /** Deterministisches Bag-of-Words-Hashing als Embedding-Ersatz für Dev/Tests. */
@@ -138,7 +198,13 @@ export function createMockLlmApp(options: MockLlmOptions = {}) {
     }
     const lastUser = [...parsed.data.messages].reverse().find((message) => message.role === 'user');
     const promptText = lastUser === undefined ? '' : messageText(lastUser.content);
-    const content = `Mock-Antwort (deterministisch, kein Modell): ${promptText.slice(0, 280)}`;
+    const contextLines = [...promptText.matchAll(/^\[(\d+)\]\s+(.+)$/gm)]
+      .map((match) => ({ index: match[1] ?? '1', text: (match[2] ?? '').trim() }))
+      .filter((entry) => entry.text !== '');
+    const content =
+      contextLines.length > 0
+        ? `${(contextLines[0]?.text ?? '').slice(0, 400)} [${contextLines[0]?.index ?? '1'}]`
+        : `Mock-Antwort (deterministisch, kein Modell): ${promptText.slice(0, 280)}`;
     const promptTokens = parsed.data.messages.reduce(
       (sum, message) => sum + approximateTokens(messageText(message.content)),
       0,

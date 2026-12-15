@@ -33,7 +33,7 @@ test.describe('Studio Web-App (browser E2E)', () => {
     await expect(page.getByText('Control Plane', { exact: true })).toBeVisible();
     await expect(page.getByText('Query Plane', { exact: true })).toBeVisible();
     await expect(page.getByText('erreichbar', { exact: true })).toHaveCount(2);
-    await expect(page.getByText('Pipeline folgt in H5.4', { exact: true })).toBeVisible();
+    await expect(page.getByText('Pipeline bereit', { exact: true })).toBeVisible();
     await expect(page.getByText('v0.1.0', { exact: true })).toBeVisible();
 
     // Live-Daten aus PostgreSQL über Drizzle ORM.

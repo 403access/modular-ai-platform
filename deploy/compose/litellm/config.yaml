@@ -1,6 +1,6 @@
 # LiteLLM-Dev-Konfiguration für H5.1.
 # Route: mock-chat / mock-embed → deterministischer Mock-LLM-Container.
-# Produktive Routen (vLLM/TEI oder EU-Modellanbieter) folgen in H5.4 gemäß ADR-007/ADR-009.
+# Produktive Routen (vLLM/TEI oder EU-Modellanbieter) folgen in H5.5 gemäß ADR-007/ADR-009.
 
 model_list:
   - model_name: mock-chat
@@ -12,6 +12,11 @@ model_list:
     litellm_params:
       model: openai/mock-embed
       api_base: http://mock-llm:8090/v1
+      api_key: mock-key
+  - model_name: mock-rerank
+    litellm_params:
+      model: infinity/mock-rerank
+      api_base: http://mock-llm:8090
       api_key: mock-key
 
 general_settings:
