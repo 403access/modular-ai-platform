@@ -36,6 +36,8 @@ build:
 
 eval:
 	bun run eval:smoke
+	bun run eval:g1
+	bun run eval:acl
 
 db-migrate:
 	bun run db:migrate
@@ -60,6 +62,8 @@ check:
 	bun run test
 	bun run build
 	bun run eval:smoke
+	bun run eval:g1
+	bun run eval:acl
 	bun run security:secret-scan
 	bun run security:license
 

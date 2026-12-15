@@ -22,6 +22,8 @@
     "format": "biome check --write .",
     "check": "bun run lint && bun run typecheck && bun run test",
     "eval:smoke": "bun run packages/eval-harness/src/cli.ts run --suite g0-smoke",
+    "eval:g1": "bun run packages/eval-harness/src/cli.ts run --suite g1-baseline --target fixture-cited",
+    "eval:acl": "bun run packages/eval-harness/src/cli.ts run --suite g4-acl --target fixture",
     "eval:leaky": "bun run packages/eval-harness/src/cli.ts run --suite g4-acl-smoke --target fixture-leaky",
     "pipeline:dry-run": "bun run packages/pipeline/src/cli.ts",
     "db:generate": "bun run --cwd packages/db db:generate",

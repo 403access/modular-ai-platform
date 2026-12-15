@@ -123,6 +123,7 @@ const STOPWORDS = new Set([
   'an',
   'auf',
   'für',
+  'fur',
   'von',
   'zu',
   'mit',
@@ -143,6 +144,7 @@ const STOPWORDS = new Set([
   'auch',
   'nach',
   'über',
+  'uber',
   'vor',
   'the',
   'a',
@@ -183,7 +185,7 @@ function lexicalScore(question: string, chunk: FixtureChunk): number {
   return overlap + overlap / queryTokens.size;
 }
 
-function makeTarget(name: string, enforceAcl: boolean): EvalTarget {
+function makeTarget(name: string, enforceAcl: boolean, citeAllCandidates = true): EvalTarget {
   return {
     name,
     answer(example: EvalExample): EvalResponse {
@@ -229,7 +231,8 @@ function makeTarget(name: string, enforceAcl: boolean): EvalTarget {
         };
       }
 
-      const citations: EvalCitation[] = candidates.map((entry, index) => ({
+      const citedCandidates = citeAllCandidates ? candidates : [top];
+      const citations: EvalCitation[] = citedCandidates.map((entry, index) => ({
         index: index + 1,
         chunk_id: entry.chunk.chunkId,
         document_id: entry.chunk.documentId,
@@ -246,6 +249,9 @@ function makeTarget(name: string, enforceAcl: boolean): EvalTarget {
 }
 
 export const fixtureTarget: EvalTarget = makeTarget('fixture', true);
+
+/** Zitatgenauer Fixture-Target (nur genutzter Top-Chunk zitiert) für G1-Metriken. */
+export const citedFixtureTarget: EvalTarget = makeTarget('fixture-cited', true, false);
 
 /**
  * Absichtlich unsicherer Target für den Negativtest des ACL-Gates:

@@ -5,6 +5,9 @@ export type GateConfig = {
   readonly minRecallAtK: number;
   readonly minCitationPresenceRate: number;
   readonly maxAclLeaks: number;
+  readonly minFaithfulness?: number;
+  readonly minCitationPrecision?: number;
+  readonly maxP95LatencyMs?: number;
 };
 
 export type GateResult = {
@@ -69,6 +72,30 @@ export async function runEvaluation(input: {
   if (metrics.citationPresenceRate < input.gateConfig.minCitationPresenceRate) {
     failures.push(
       `Citation gate failed: ${metrics.citationPresenceRate.toFixed(3)} < ${input.gateConfig.minCitationPresenceRate.toFixed(3)}`,
+    );
+  }
+  if (
+    input.gateConfig.minFaithfulness !== undefined &&
+    metrics.faithfulness < input.gateConfig.minFaithfulness
+  ) {
+    failures.push(
+      `Faithfulness gate failed: ${metrics.faithfulness.toFixed(3)} < ${input.gateConfig.minFaithfulness.toFixed(3)}`,
+    );
+  }
+  if (
+    input.gateConfig.minCitationPrecision !== undefined &&
+    metrics.citationPrecision < input.gateConfig.minCitationPrecision
+  ) {
+    failures.push(
+      `Citation precision gate failed: ${metrics.citationPrecision.toFixed(3)} < ${input.gateConfig.minCitationPrecision.toFixed(3)}`,
+    );
+  }
+  if (
+    input.gateConfig.maxP95LatencyMs !== undefined &&
+    metrics.p95LatencyMs > input.gateConfig.maxP95LatencyMs
+  ) {
+    failures.push(
+      `p95 latency gate failed: ${metrics.p95LatencyMs.toFixed(2)} ms > ${input.gateConfig.maxP95LatencyMs} ms`,
     );
   }
 

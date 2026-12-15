@@ -70,6 +70,12 @@ jobs:
       - name: E0 evaluation smoke (fixture must pass)
         run: bun run eval:smoke
 
+      - name: G1 baseline evaluation (cited fixture target must pass all gates)
+        run: bun run eval:g1
+
+      - name: G4 ACL suite (>= 25 scenarios, ACL leak gate must be 0)
+        run: bun run eval:acl
+
       - name: ACL leak gate must fail closed (leaky fixture must fail)
         run: |
           if bun run eval:leaky; then
