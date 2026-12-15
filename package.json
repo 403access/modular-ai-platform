@@ -23,6 +23,7 @@
     "check": "bun run lint && bun run typecheck && bun run test",
     "eval:smoke": "bun run packages/eval-harness/src/cli.ts run --suite g0-smoke",
     "eval:leaky": "bun run packages/eval-harness/src/cli.ts run --suite g4-acl-smoke --target fixture-leaky",
+    "pipeline:dry-run": "bun run packages/pipeline/src/cli.ts",
     "db:generate": "bun run --cwd packages/db db:generate",
     "db:migrate": "bun run --cwd packages/db db:migrate",
     "db:reset": "bun run --cwd packages/db db:reset",

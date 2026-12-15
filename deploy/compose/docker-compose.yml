@@ -166,11 +166,23 @@ services:
       MAP_VERSION: ${MAP_VERSION:-0.1.0}
       WORKER_HEALTH_PORT: 8000
       WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
+      WORKER_POLL_MS: ${WORKER_POLL_MS:-250}
+      WORKER_VISIBILITY_TIMEOUT_MS: ${WORKER_VISIBILITY_TIMEOUT_MS:-60000}
+      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-mock-embed}
+      AI_GATEWAY_URL: http://litellm:4000
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
     ports:
       - "${WORKER_HEALTH_PORT:-8003}:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      litellm:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

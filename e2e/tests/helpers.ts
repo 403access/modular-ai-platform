@@ -27,6 +27,29 @@ export async function seedWorkspace(input: { slug: string; name: string; edition
   }
 }
 
+/** Pollt eine Bedingung bis sie einen truthy Wert liefert oder der Timeout abläuft. */
+export async function waitFor<T>(
+  probe: () => Promise<T | null | undefined | false>,
+  options: { timeoutMs?: number; intervalMs?: number; label?: string } = {},
+): Promise<T> {
+  const timeoutMs = options.timeoutMs ?? 20_000;
+  const intervalMs = options.intervalMs ?? 250;
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    try {
+      const value = await probe();
+      if (value !== null && value !== undefined && value !== false) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  throw new Error(
+    `waitFor timed out after ${timeoutMs}ms${options.label ? ` (${options.label})` : ''}${lastError instanceof Error ? `: ${lastError.message}` : ''}`,
+  );
+}
+
 /** Entfernt einen über Drizzle angelegten Workspace wieder. */
 export async function cleanupWorkspace(slug: string): Promise<void> {
   const { db, close } = createDb(databaseUrl());

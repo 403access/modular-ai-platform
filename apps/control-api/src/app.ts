@@ -1,12 +1,21 @@
 import {
+  AddPipelineVersionRequestSchema,
   type Capability,
   CONNECTOR_ROUTES,
   type ConnectorInfo,
   ConnectorListSchema,
+  CreatePipelineRequestSchema,
   type CreateSourceRequest,
   CreateSourceRequestSchema,
+  DryRunRequestSchema,
+  DryRunResponseSchema,
   type HealthResponse,
   HealthResponseSchema,
+  PIPELINE_ROUTES,
+  PipelineListSchema,
+  PipelineRunListSchema,
+  PipelineSchema,
+  PipelineValidationResponseSchema,
   type ReadinessResponse,
   ReadinessResponseSchema,
   type SourceContract,
@@ -49,13 +58,25 @@ import {
 } from '@map/core';
 import {
   checkDatabase,
+  createDrizzleJobQueue,
+  createDrizzlePipelineRepository,
   createDrizzleSourceRepository,
+  type JobQueue,
   listWorkspaces as listWorkspaceRecords,
+  type PipelineRepository,
+  type PipelineWithVersions,
   type SourceRecord,
   type SourceRepository,
   type SyncRunRecord,
   type SyncRunStatus,
 } from '@map/db';
+import type { PipelineSpec } from '@map/domain';
+import {
+  classifyPipelineError,
+  compilePipelinePlan,
+  dryRunPipeline,
+  PipelineNodeRegistry,
+} from '@map/pipeline';
 import { Hono } from 'hono';
 
 export type ControlApiOptions = {
@@ -67,6 +88,8 @@ export type ControlApiOptions = {
   listWorkspaces?: () => Promise<WorkspaceContract[]>;
   connectorRegistry?: ConnectorRegistry;
   sourceRepository?: SourceRepository;
+  jobQueue?: JobQueue;
+  pipelineRepository?: PipelineRepository;
   resolveSecret?: (ref: string) => Promise<string>;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -80,7 +103,7 @@ type AppEnv = {
 const logger = createLogger('control-api');
 const connectorLogger = createLogger('connector');
 
-/** Fähigkeitslandkarte für die Studio-Übersicht (H5.2-Baseline). */
+/** Fähigkeitslandkarte für die Studio-Übersicht (H5.3-Baseline). */
 export function baselineCapabilities(): Capability[] {
   return [
     {
@@ -98,7 +121,7 @@ export function baselineCapabilities(): Capability[] {
     {
       id: 'pipeline-runner',
       label: 'Ingestion- & Pipeline-Runner',
-      status: 'planned',
+      status: 'available',
       milestone: 'H5.3',
     },
     {
@@ -202,6 +225,50 @@ function configIssuesToFieldErrors(
   return issues.map((issue) => ({ field: 'config', message: issue }));
 }
 
+function defaultPipelineNodeRegistry(): PipelineNodeRegistry {
+  const registry = new PipelineNodeRegistry();
+  for (const [type, description] of [
+    ['parser', 'Parse raw document to normalized pages/blocks'],
+    ['metadata_enricher', 'Detect language, doc type and dates'],
+    ['chunker', 'Structure-aware recursive chunking'],
+    ['embedder', 'Batch embeddings via AI gateway'],
+    ['index_writer', 'Persist chunks and ACLs via Drizzle'],
+  ] as const) {
+    registry.register({
+      type,
+      description,
+      async execute() {
+        return {};
+      },
+    });
+  }
+  return registry;
+}
+
+function toPipelineContract(pipeline: PipelineWithVersions) {
+  return {
+    id: pipeline.id,
+    name: pipeline.name,
+    activeVersionId: pipeline.activeVersionId,
+    activeVersion: pipeline.activeVersion,
+    createdAt: pipeline.createdAt,
+    updatedAt: pipeline.updatedAt,
+    versions: pipeline.versions.map((version) => ({
+      id: version.id,
+      pipelineId: version.pipelineId,
+      version: version.version,
+      apiVersion: version.apiVersion,
+      spec: version.spec,
+      specHash: version.specHash,
+      status: version.status,
+      validationReport: version.validationReport,
+      publishedAt: version.publishedAt,
+      createdAt: version.createdAt,
+      updatedAt: version.updatedAt,
+    })),
+  };
+}
+
 export function createControlApp(options: ControlApiOptions = {}) {
   const version = options.version ?? appVersion();
   const environment = options.environment ?? process.env.NODE_ENV ?? 'development';
@@ -214,6 +281,10 @@ export function createControlApp(options: ControlApiOptions = {}) {
   const connectorRegistry = options.connectorRegistry ?? createDefaultConnectorRegistry();
   const sourceRepository =
     options.sourceRepository ?? createDrizzleSourceRepository(options.databaseUrl);
+  const jobQueue = options.jobQueue ?? createDrizzleJobQueue(options.databaseUrl);
+  const pipelineRepository =
+    options.pipelineRepository ?? createDrizzlePipelineRepository(options.databaseUrl);
+  const pipelineNodes = defaultPipelineNodeRegistry();
   const resolveSecret = options.resolveSecret ?? resolveEnvSecret;
 
   const app = new Hono<AppEnv>();
@@ -529,18 +600,55 @@ export function createControlApp(options: ControlApiOptions = {}) {
         switch (event.type) {
           case 'upsert': {
             counters.upsert += 1;
+            await jobQueue.enqueue({
+              tenantId: source.tenantId,
+              queue: 'ingest',
+              jobType: 'ingest.document',
+              dedupeKey: `ingest:${source.id}:${run.id}:${event.ref.externalId}`,
+              payload: {
+                tenantId: source.tenantId,
+                sourceId: source.id,
+                connectorType: source.connectorType,
+                config: source.config,
+                ref: event.ref,
+              },
+            });
             const snapshot = await connector.fetchAcl(ctx, event.ref);
             aclCoverage[snapshot.status] += 1;
             break;
           }
           case 'acl_changed': {
             counters.acl_changed += 1;
+            await jobQueue.enqueue({
+              tenantId: source.tenantId,
+              queue: 'ingest',
+              jobType: 'ingest.acl',
+              dedupeKey: `acl:${source.id}:${run.id}:${event.ref.externalId}`,
+              payload: {
+                tenantId: source.tenantId,
+                sourceId: source.id,
+                connectorType: source.connectorType,
+                config: source.config,
+                ref: event.ref,
+              },
+            });
             const snapshot = await connector.fetchAcl(ctx, event.ref);
             aclCoverage[snapshot.status] += 1;
             break;
           }
           case 'deleted':
             counters.deleted += 1;
+            await jobQueue.enqueue({
+              tenantId: source.tenantId,
+              queue: 'ingest',
+              jobType: 'ingest.delete',
+              dedupeKey: `delete:${source.id}:${run.id}:${event.externalId}`,
+              payload: {
+                tenantId: source.tenantId,
+                sourceId: source.id,
+                externalId: event.externalId,
+              },
+            });
             break;
           case 'skipped':
             counters.skipped += 1;
@@ -637,6 +745,339 @@ export function createControlApp(options: ControlApiOptions = {}) {
       });
       throw dependencyUnavailable('Sync run data is temporarily unavailable.');
     }
+  });
+
+  // ---- H5.3: Pipeline-API (Versionierung, Validierung, Publish, Dry-Run) ----------------
+
+  app.get(PIPELINE_ROUTES.pipelines(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const items = (await pipelineRepository.list(workspaceId)).map(toPipelineContract);
+      return c.json(PipelineListSchema.parse({ items }));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error('Failed to list pipelines', {
+        traceId: c.get('traceId'),
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw dependencyUnavailable('Pipeline data is temporarily unavailable.');
+    }
+  });
+
+  app.post(PIPELINE_ROUTES.pipelines(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const parsed = CreatePipelineRequestSchema.safeParse(await parseJsonBody(c));
+    if (!parsed.success) {
+      throw validationError(
+        'Pipeline request validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const pipeline = await pipelineRepository.create(workspaceId, parsed.data.name);
+      return c.json(PipelineSchema.parse(toPipelineContract(pipeline)), 201);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('duplicate key') || message.includes('23505')) {
+        throw new AppError({
+          status: 409,
+          code: 'pipeline_name_conflict',
+          title: 'Conflict',
+          detail: 'A pipeline with this name already exists in the workspace.',
+        });
+      }
+      throw dependencyUnavailable('Pipeline could not be persisted.');
+    }
+  });
+
+  app.get(PIPELINE_ROUTES.pipeline(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const pipelineId = c.req.param('id') ?? '';
+    const pipeline = await pipelineRepository.get(workspaceId, pipelineId).catch(() => null);
+    if (pipeline === null)
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Pipeline not found',
+      });
+    return c.json(PipelineSchema.parse(toPipelineContract(pipeline)));
+  });
+
+  app.post(PIPELINE_ROUTES.versions(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const pipelineId = c.req.param('id') ?? '';
+    const parsed = AddPipelineVersionRequestSchema.safeParse(await parseJsonBody(c));
+    if (!parsed.success) {
+      throw validationError(
+        'Pipeline version validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    const compiled = compilePipelinePlan(parsed.data.spec, pipelineNodes);
+    if (!compiled.ok) {
+      throw validationError(
+        'Pipeline spec is invalid',
+        compiled.error.map((issue) => ({ field: issue.path || 'spec', message: issue.message })),
+      );
+    }
+    try {
+      const pipeline = await pipelineRepository.get(workspaceId, pipelineId);
+      if (pipeline === null)
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Pipeline not found',
+        });
+      const version = await pipelineRepository.addVersion({
+        tenantId: workspaceId,
+        pipelineId,
+        spec: parsed.data.spec,
+        status: 'validated',
+        validationReport: {
+          ok: true,
+          orderedNodeIds: compiled.value.orderedNodes.map((node) => node.id),
+        },
+      });
+      return c.json(
+        PipelineSchema.parse(
+          toPipelineContract({ ...pipeline, versions: [version, ...pipeline.versions] }),
+        ),
+        201,
+      );
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw dependencyUnavailable('Pipeline version could not be persisted.');
+    }
+  });
+
+  app.post(PIPELINE_ROUTES.validate(':ws', ':id', ':version'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const pipelineId = c.req.param('id') ?? '';
+    const versionNumber = Number(c.req.param('version'));
+    const version = Number.isInteger(versionNumber)
+      ? await pipelineRepository
+          .getVersion(workspaceId, pipelineId, versionNumber)
+          .catch(() => null)
+      : null;
+    if (version === null)
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Pipeline version not found',
+      });
+    const compiled = compilePipelinePlan(version.spec, pipelineNodes);
+    const body = compiled.ok
+      ? { ok: true, issues: [], orderedNodeIds: compiled.value.orderedNodes.map((node) => node.id) }
+      : { ok: false, issues: compiled.error, orderedNodeIds: [] };
+    return c.json(PipelineValidationResponseSchema.parse(body));
+  });
+
+  app.post(PIPELINE_ROUTES.publish(':ws', ':id', ':version'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const pipelineId = c.req.param('id') ?? '';
+    const versionNumber = Number(c.req.param('version'));
+    if (!Number.isInteger(versionNumber))
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Pipeline version not found',
+      });
+    try {
+      const updated = await pipelineRepository.publishVersion(
+        workspaceId,
+        pipelineId,
+        versionNumber,
+      );
+      if (updated === null)
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Pipeline or version not found',
+        });
+      return c.json(PipelineSchema.parse(toPipelineContract(updated)));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw dependencyUnavailable('Pipeline version could not be published.');
+    }
+  });
+
+  app.get(PIPELINE_ROUTES.runs(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const pipelineId = c.req.param('id') ?? '';
+    try {
+      const pipeline = await pipelineRepository.get(workspaceId, pipelineId);
+      if (pipeline === null) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Pipeline not found',
+        });
+      }
+      const limitParam = Number(c.req.query('limit') ?? '50');
+      const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : 50;
+      const items = (await pipelineRepository.listRuns(workspaceId, pipelineId, limit)).map(
+        (run) => ({
+          id: run.id,
+          pipelineId: run.pipelineId,
+          pipelineVersionId: run.pipelineVersionId,
+          sourceId: run.sourceId,
+          externalId: run.externalId,
+          documentId: run.documentId,
+          status: run.status,
+          errorClass: run.errorClass,
+          errorMessage: run.errorMessage,
+          parser: run.parser,
+          chunkCount: run.chunkCount,
+          tokenCount: run.tokenCount,
+          durationMs: run.durationMs,
+          startedAt: run.startedAt,
+          completedAt: run.completedAt,
+        }),
+      );
+      return c.json(PipelineRunListSchema.parse({ items }));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw dependencyUnavailable('Pipeline runs are temporarily unavailable.');
+    }
+  });
+
+  app.post(PIPELINE_ROUTES.dryRun(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const parsed = DryRunRequestSchema.safeParse(await parseJsonBody(c));
+    if (!parsed.success) {
+      throw validationError(
+        'Dry-run request validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    let spec: PipelineSpec | undefined;
+    if (parsed.data.spec !== undefined) {
+      const compiled = compilePipelinePlan(parsed.data.spec, pipelineNodes);
+      if (!compiled.ok) {
+        throw validationError(
+          'Pipeline spec is invalid',
+          compiled.error.map((issue) => ({ field: issue.path || 'spec', message: issue.message })),
+        );
+      }
+      spec = compiled.value.spec;
+    }
+    if (!(await sourceRepository.workspaceExists(workspaceId).catch(() => false))) {
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Workspace not found',
+      });
+    }
+    const documents: Array<{
+      title: string;
+      parser: string;
+      language: string;
+      docType: string;
+      contentHash: string;
+      warnings: string[];
+      chunks: Array<{
+        chunkId: string;
+        ordinal: number;
+        text: string;
+        tokenCount: number;
+        pageFrom: number;
+        pageTo: number;
+        sectionPath: string | null;
+      }>;
+      error: string | null;
+      errorClass: string | null;
+    }> = [];
+    for (const document of parsed.data.documents) {
+      const content = new Uint8Array(Buffer.from(document.contentBase64, 'base64'));
+      try {
+        const result = await dryRunPipeline(
+          {
+            tenantId: workspaceId,
+            sourceId: 'dry-run',
+            externalId: document.externalId ?? document.title,
+            canonicalUri: `dry-run://${encodeURIComponent(document.title)}`,
+            title: document.title,
+            mimeType: document.mimeType,
+            sourceModifiedAt: new Date().toISOString(),
+            content,
+          },
+          spec === undefined ? {} : { spec },
+        );
+        documents.push({
+          title: document.title,
+          parser: result.parser.name,
+          language: String(result.document.metadata.language ?? 'unknown'),
+          docType: String(result.document.metadata.docType ?? 'document'),
+          contentHash: result.contentHash,
+          warnings: result.document.warnings,
+          chunks: result.chunks.map((chunk) => ({
+            chunkId: chunk.chunkId,
+            ordinal: chunk.ordinal,
+            text: chunk.text,
+            tokenCount: chunk.tokenCount,
+            pageFrom: chunk.pageFrom,
+            pageTo: chunk.pageTo,
+            sectionPath: chunk.sectionPath,
+          })),
+          error: null,
+          errorClass: null,
+        });
+      } catch (error) {
+        documents.push({
+          title: document.title,
+          parser: 'unknown',
+          language: 'unknown',
+          docType: 'document',
+          contentHash: '',
+          warnings: [],
+          chunks: [],
+          error: error instanceof Error ? error.message : String(error),
+          errorClass: classifyPipelineError(error),
+        });
+      }
+    }
+    const response = {
+      documents,
+      tokenCount: documents.reduce(
+        (sum, document) =>
+          sum + document.chunks.reduce((inner, chunk) => inner + chunk.tokenCount, 0),
+        0,
+      ),
+    };
+    return c.json(DryRunResponseSchema.parse(response));
   });
 
   app.notFound((c) => {

@@ -4,7 +4,10 @@ import {
   type AclCoverage,
   type CreateSourceRecordInput,
   type CreateSyncRunInput,
+  type EnqueueJobInput,
   type FinishSyncRunInput,
+  type JobQueue,
+  type JobRecord,
   type SourceRecord,
   type SourceRepository,
   type SyncRunCounters as SyncCounters,
@@ -120,6 +123,47 @@ class InMemorySourceRepository implements SourceRepository {
   }
 }
 
+class InMemoryJobQueue implements JobQueue {
+  readonly jobs: JobRecord[] = [];
+  async enqueue(input: EnqueueJobInput): Promise<JobRecord | null> {
+    const now = new Date().toISOString();
+    const job: JobRecord = {
+      id: crypto.randomUUID(),
+      tenantId: input.tenantId,
+      queue: input.queue,
+      jobType: input.jobType,
+      payload: input.payload,
+      status: 'queued',
+      dedupeKey: input.dedupeKey ?? null,
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 3,
+      runAfter: (input.runAfter ?? new Date()).toISOString(),
+      lockedBy: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.jobs.push(job);
+    return job;
+  }
+  async claimNext() {
+    return null;
+  }
+  async heartbeat() {}
+  async complete() {
+    return null;
+  }
+  async fail() {
+    return null;
+  }
+  async requeueStale() {
+    return 0;
+  }
+  async list() {
+    return this.jobs;
+  }
+}
+
 const fakeConfigSchema = z.object({ ok: z.boolean(), fail: z.boolean().optional() }).strict();
 
 const fakeConnector: Connector = {
@@ -170,12 +214,14 @@ function setup() {
   const repository = new InMemorySourceRepository();
   const registry = new ConnectorRegistry();
   registry.register(fakeConnector);
+  const jobQueue = new InMemoryJobQueue();
   const app = createControlApp({
     sourceRepository: repository,
     connectorRegistry: registry,
+    jobQueue,
     version: '0.1.0',
   });
-  return { app, repository, registry };
+  return { app, repository, registry, jobQueue };
 }
 
 function jsonRequest(body: unknown): RequestInit {
@@ -323,6 +369,58 @@ describe('connector catalog and source/sync API', () => {
     const sources = await app.request(`/api/v1/workspaces/${WORKSPACE_ID}/sources`);
     const listed = (await sources.json()) as { items: Array<{ id: string; hasCursor: boolean }> };
     expect(listed.items.find((item) => item.id === source.id)?.hasCursor).toBe(false);
+  });
+
+  test('dry-run returns chunks with page/section/token info without writing to the index', async () => {
+    const { app } = setup();
+    const html =
+      '<html><head><title>Rahmenvertrag 2026</title></head><body><h1>Haftung</h1><p>Die Haftung ist auf zwölf Monatsentgelte begrenzt.</p></body></html>';
+    const response = await app.request(
+      `/api/v1/workspaces/${WORKSPACE_ID}/pipelines/dry-run`,
+      jsonRequest({
+        documents: [
+          {
+            title: 'vertrag.html',
+            mimeType: 'text/html',
+            contentBase64: Buffer.from(html).toString('base64'),
+          },
+        ],
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      documents: Array<{
+        title: string;
+        parser: string;
+        language: string;
+        docType: string;
+        chunks: Array<{
+          text: string;
+          tokenCount: number;
+          pageFrom: number;
+          sectionPath: string | null;
+          chunkId: string;
+        }>;
+        error: string | null;
+      }>;
+      tokenCount: number;
+    };
+    expect(body.documents[0]).toMatchObject({
+      title: 'vertrag.html',
+      parser: 'linkedom-html',
+      language: 'de',
+      docType: 'contract',
+      error: null,
+    });
+    expect(body.documents[0]?.chunks[0]).toMatchObject({
+      pageFrom: 1,
+      sectionPath: 'Haftung',
+    });
+    expect(body.documents[0]?.chunks[0]?.text).toContain(
+      'Die Haftung ist auf zwölf Monatsentgelte begrenzt.',
+    );
+    expect(body.documents[0]?.chunks[0]?.tokenCount).toBeGreaterThan(0);
+    expect(body.tokenCount).toBeGreaterThan(0);
   });
 
   test('rejects unknown connector types, invalid config and unknown workspaces', async () => {

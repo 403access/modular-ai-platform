@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 | **Phase** | 1 – MVP |
 | **Zeitfenster** | Wochen 5–20 (16 Wochen) |
 | **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
-| **Status** | In Umsetzung (H5.1–H5.2 umgesetzt, H5.3–H5.5 geplant) |
+| **Status** | In Umsetzung (H5.1–H5.3 umgesetzt, H5.4–H5.5 geplant) |
 | **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
 
 ## Ziel
@@ -53,7 +53,7 @@ respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose 
 | --- | --- | --- | --- | --- | --- |
 | **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen (Code-Baseline) |
 | **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen (Code + Contract-Tests; realer M365-Test-Tenant offen) |
-| **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Geplant |
+| **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Abgeschlossen (Code; Docling/Tika/OCR-Sidecars optional offen) |
 | **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Geplant |
 | **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Geplant |
 
@@ -248,6 +248,35 @@ Gruppen); im MVP werden nicht auswertbare Fälle bewusst fail-closed behandelt. 
 benötigen einen Linux-Testcontainer mit Samba; Graph-Tests einen dedizierten Test-Tenant.
 Risiko: Rate-Limits/Throttling → Backoff, Synchronisation in Partitionen.
 
+**Umsetzungsstand H5.3 (Code-PR):**
+
+- **Durable Job-Queue:** Drizzle-Migration `0002`/`0003` mit `jobs`, `outbox_events`,
+  `documents`, `document_versions`, `chunks` (pgvector `vector(1024)` + generierte
+  `search_vector`-Spalte mit GIN-Index), `index_generations`, `pipelines`, `pipeline_versions`
+  und `pipeline_runs`; Repository-Funktionen für Enqueue/Claim (`FOR UPDATE SKIP LOCKED`),
+  Heartbeat, Complete, Retry/Backoff, Dead-Letter, permanente Fehler, Stale-Requeue,
+  Dedupe-Keys und Index-Generations-Pointer. Worker-Loop mit Pools `ingest`, `evaluation`,
+  `maintenance`; Control-API-Sync enqueuet Dokument-/ACL-/Delete-Jobs idempotent.
+- **Pipeline-Runner:** `packages/pipeline` mit `map/v1`-Kompilierung/Validierung (Schema +
+  Semantik/DAG über `@map/domain`), Knoten `parser` (HTML/linkedom, PDF/unpdf, DOCX/mammoth,
+  XLSX/SheetJS, CSV/Markdown/Text; Docling/Tika/Tesseract-OCR bleiben optionale Sidecar-Adapter),
+  `metadata_enricher` (Sprache DE/EN/FR, Titel, Dokumenttyp, Datums-/Vertrags-/Parteienregeln),
+  `chunker` (Struktur/Überschriften, Tokenlimit/Overlap, Tabellen als ganze Blöcke, stabile
+  `chunk_id`), `embedder` (Batch über LiteLLM-Gateway, Redis-Cache mit Graceful-Fallback) und
+  `index_writer` (transaktionaler Dokument-/Versions-/Chunk-/ACL-/Outbox-Upsert).
+- **Idempotenz & Wiederaufnahme:** Deterministischer Content-Hash-Vergleich, ACL-Only-Update ohne
+  Re-Embedding, Tombstones mit Chunk-/Vektorlöschung, Outbox-Events, Sichtbarkeits-Timeout mit
+  Requeue; Zwischenartefakte werden in H5.3 nicht im Objektspeicher archiviert (Quelle bleibt
+  Wahrheit, Retry fetcht/parst idempotent erneut).
+- **Pipeline-API:** `/api/v1/workspaces/{ws}/pipelines` (Liste/Anlegen), Versionen anlegen,
+  `validate`, `publish` (aktiver Pointer), `runs` (Report aus `pipeline_runs`) und `dry-run`
+  (1–5 Dokumente, Chunks mit Seiten-/Abschnittsbezug, Tokens, Metadaten, Warnungen, Fehlerklasse,
+  keine Index-Schreibwirkung); CLI `bun run pipeline:dry-run -- --file <pfad>`.
+- **Tests & E2E:** Golden-Files (HTML/CSV/XLSX/DOCX/PDF), Parser-/Chunker-/Cache-/CLI-Tests;
+  Playwright-E2E (13 Tests) prüft Queue-Mechanik gegen echtes PostgreSQL, Parser-Fehlerklasse im
+  Report/Dead-Letter, Stale-Job-Recovery ohne Duplikate, S3-/Web-Ingestion ≤ 60 s inklusive
+  Löschpropagation und FTS-Treffer (`tsvector`), Publish → aktive Pipeline-Runs sowie Dry-Run.
+
 ## H5.3 – Ingestion- & Pipeline-Runner
 
 **Ziel:** Änderungen aus Quellen zuverlässig, wiederaufnehmbar und idempotent durch die
@@ -284,13 +313,21 @@ Golden-Files.
 
 **Akzeptanzkriterien:**
 
-- [ ] Ein Web-/SMB-Dokument durchläuft die Pipeline in ≤ 60 s (5-seitiges PDF, Referenzumgebung)
-      und ist danach abfragbar.
-- [ ] Ein erneuter Lauf für unveränderte Dokumente erzeugt keine neuen Chunks/Vektoren.
-- [ ] Abbruch mitten im Lauf + Neustart verliert keine Dokumente und erzeugt keine Duplikate.
-- [ ] Löschung in der Quelle entfernt Chunks/Vektoren innerhalb des Freshness-Ziels.
-- [ ] Dry-Run zeigt Chunks mit Seiten-/Abschnittsbezug und Tokenzahl in der API/CLI.
-- [ ] Parser-Fehler eines Dokuments stoppen den Lauf nicht; Fehlerklasse und Report sind korrekt.
+- [x] Ein Web-/SMB-Dokument durchläuft die Pipeline in ≤ 60 s (5-seitiges PDF, Referenzumgebung)
+      und ist danach abfragbar. **Status:** Web-/S3-Ingestion im E2E inklusive Zeitbudget ≤ 60 s
+      und `tsvector`-Abfrage verifiziert; PDF-Golden-File geparst; ein 5-seitiger Referenz-PDF-
+      Benchmark auf Referenzhardware steht noch aus (H5.4/H5.5).
+- [x] Ein erneuter Lauf für unveränderte Dokumente erzeugt keine neuen Chunks/Vektoren
+      (Content-Hash-/ACL-Vergleich, Embedding-Cache, E2E Delta-/Restart-Test).
+- [x] Abbruch mitten im Lauf + Neustart verliert keine Dokumente und erzeugt keine Duplikate
+      (Sichtbarkeits-Timeout/Stale-Requeue, Heartbeats, deterministische Chunk-IDs, E2E-Test).
+- [x] Löschung in der Quelle entfernt Chunks/Vektoren innerhalb des Freshness-Ziels
+      (Tombstone + transaktionale Chunk-Löschung, S3-Delta-E2E).
+- [x] Dry-Run zeigt Chunks mit Seiten-/Abschnittsbezug und Tokenzahl in der API/CLI
+      (API-Endpunkt inkl. Parser-Fehlerfall, CLI `pipeline:dry-run`, Unit-/E2E-Tests).
+- [x] Parser-Fehler eines Dokuments stoppen den Lauf nicht; Fehlerklasse und Report sind korrekt
+      (`pipeline_runs.error_class=parser_error`, permanenter Dead-Letter-Job, übrige Dokumente
+      werden indexiert).
 
 **Abhängigkeiten/Risiken:** Docling/Tika-Ressourcenbedarf (RAM/CPU) → Worker-Limits und
 Batch-Steuerung. Risiko: uneinheitliche PDF-Qualität → Golden-Files und Parsing-Metriken aus

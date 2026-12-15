@@ -24,6 +24,14 @@ Die Pipeline-Engine:
 Sie enthält **keine** quellspezifische Logik (Konnektoren), **keine** Indeximplementierung
 (Adapter) und **keine** Modellanbieter-Logik (Gateway).
 
+> **Umsetzungsstand H5.3:** `packages/pipeline` implementiert Parser (HTML/PDF/DOCX/XLSX/CSV/TXT),
+> Metadaten-Enrichment, strukturiertes Chunking, Batch-Embedding mit Redis-Cache und Dry-Run-CLI;
+> `apps/worker` konsumiert die durable PostgreSQL-Queue (`FOR UPDATE SKIP LOCKED`, Heartbeats,
+> Visibility-Timeout, Retry/Backoff, Dead-Letter) und schreibt Dokumente/Versionen/Chunks/ACLs
+> transaktional mit Outbox (`@map/db`-Repositories). Die Control API versioniert `map/v1`-Specs
+> (Validierung/Publish), führt Dry-Runs aus und reportet `pipeline_runs`. Docling-/Tika-/OCR-
+> Sidecars, Objektspeicher-Zwischenartefakte und Reindex/Backfill-Jobs sind als Erweiterungen offen.
+
 ## 2. Pipeline-Spezifikation (`map/v1`)
 
 ### 2.1 Beispiel

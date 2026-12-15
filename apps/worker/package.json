@@ -12,7 +12,16 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@map/core": "workspace:*"
+    "@map/connector-m365": "workspace:*",
+    "@map/connector-s3": "workspace:*",
+    "@map/connector-sdk": "workspace:*",
+    "@map/connector-smb": "workspace:*",
+    "@map/connector-web": "workspace:*",
+    "@map/core": "workspace:*",
+    "@map/db": "workspace:*",
+    "@map/domain": "workspace:*",
+    "@map/gateway-client": "workspace:*",
+    "@map/pipeline": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5"

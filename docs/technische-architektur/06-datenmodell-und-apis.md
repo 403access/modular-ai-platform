@@ -65,10 +65,12 @@ erDiagram
 | **outbox_event** | Zuverlässige Ereignisweiterleitung | `id`, `tenant_id`, `aggregate_type`, `aggregate_id`, `event_type`, `payload` (JSONB), `created_at`, `processed_at`, `attempts` | in derselben Transaktion wie Datenänderung |
 | **job** | Durable Job-Queue | `id`, `tenant_id`, `queue`, `job_type`, `payload`, `status`, `dedupe_key`, `run_after`, `attempts`, `max_attempts`, `locked_by`, `locked_at` | `FOR UPDATE SKIP LOCKED`; Dead-Letter nach `max_attempts` |
 
-> **Umsetzungsstand H5.2:** `tenants`, `sources` und `sync_runs` sind als Drizzle-Tabellen in
-> `packages/db/src/schema.ts` implementiert (Migrationen `0000` und `0001`). `sources.config` enthält
+> **Umsetzungsstand H5.3:** `tenants`, `sources`, `sync_runs`, `jobs`, `outbox_events`,
+> `documents`, `document_versions`, `chunks` (pgvector + generiertes `search_vector`), `pipelines`,
+> `pipeline_versions`, `pipeline_runs` und `index_generations` sind als Drizzle-Tabellen in
+> `packages/db/src/schema.ts` implementiert (Migrationen `0000`–`0003`). `sources.config` enthält
 > ausschließlich nicht-geheime Einstellungen und Secret-Referenzen (`env:NAME`), niemals aufgelöste
-> Secrets. Weitere Entitäten (Principals, Dokumente, Chunks, Jobs, Audit) folgen in H5.3/H6.3.
+> Secrets. Principals, Audit-Events und Model-Policies folgen in H5.4/H6.3.
 
 ### 1.3 Mandantentrennung im Schema
 
@@ -133,7 +135,9 @@ erDiagram
 | `GET /api/v1/workspaces/{ws}/sync-runs/{run_id}` | Sync-Status/Fehler | Admin, Builder, Auditor | – |
 | `GET/POST /api/v1/workspaces/{ws}/pipelines` | Pipelines auflisten/anlegen | Admin, Builder | ja |
 | `POST /api/v1/workspaces/{ws}/pipelines/{id}/versions` | Neue Version (Entwurf) | Admin, Builder | ja |
-| `POST /api/v1/workspaces/{ws}/pipelines/{id}/versions/{v}/validate` | Validierung + Dry-Run | Admin, Builder | ja |
+| `POST /api/v1/workspaces/{ws}/pipelines/{id}/versions/{v}/validate` | Schema-/Semantik-Validierung (H5.3) | Admin, Builder | ja |
+| `GET /api/v1/workspaces/{ws}/pipelines/{id}/runs` | Pipeline-Runs/Fehlerklassen abrufen (H5.3) | Admin, Builder, Auditor | – |
+| `POST /api/v1/workspaces/{ws}/pipelines/dry-run` | Dry-Run 1–5 Dokumente (Chunks/Seiten/Tokens, keine Index-Schreibwirkung) | Admin, Builder | ja |
 | `POST /api/v1/workspaces/{ws}/pipelines/{id}/versions/{v}/publish` | Version veröffentlichen | Admin (bzw. Builder mit Freigabe) | ja |
 | `POST /api/v1/workspaces/{ws}/pipelines/{id}/reindex` | Reindex/Backfill in neue Generation | Admin | ja |
 | `GET/PUT /api/v1/workspaces/{ws}/model-policies/{id}` | Policies lesen/ändern | Admin | ja |

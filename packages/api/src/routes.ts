@@ -23,6 +23,23 @@ export const CONNECTOR_ROUTES = {
     `${API_PREFIX}/workspaces/${workspaceId}/sync-runs/${syncRunId}`,
 } as const;
 
+export const PIPELINE_ROUTES = {
+  pipelines: (workspaceId: string) => `${API_PREFIX}/workspaces/${workspaceId}/pipelines`,
+  pipeline: (workspaceId: string, pipelineId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}`,
+  versions: (workspaceId: string, pipelineId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}/versions`,
+  version: (workspaceId: string, pipelineId: string, version: number | string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}/versions/${version}`,
+  validate: (workspaceId: string, pipelineId: string, version: number | string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}/versions/${version}/validate`,
+  publish: (workspaceId: string, pipelineId: string, version: number | string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}/versions/${version}/publish`,
+  dryRun: (workspaceId: string) => `${API_PREFIX}/workspaces/${workspaceId}/pipelines/dry-run`,
+  runs: (workspaceId: string, pipelineId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/pipelines/${pipelineId}/runs`,
+} as const;
+
 export const QUERY_ROUTES = {
   health: '/healthz',
   ready: '/readyz',
