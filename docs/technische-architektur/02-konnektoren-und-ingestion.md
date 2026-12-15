@@ -87,6 +87,11 @@ export const smbConnector: Connector = {
   implementieren den Vertrag; `sync` liefert als letztes Ereignis ein `checkpoint`-Event mit dem
   persistierbaren Cursor. Das Contract-Kit prüft Config-Validierung, Healthcheck, Discovery,
   Voll-Sync, Fetch, ACL-Snapshot, unveränderten Delta-Lauf, Änderungs-Upsert und Löschpropagation.
+- **H5.3-Umsetzung:** Die Control API persistiert den Sync-Report und enqueuet pro `upsert`/
+  `acl_changed`/`deleted` einen durable Job (`jobs`, Dedupe-Key je Sync-Run). Der Worker beansprucht
+  Jobs per `FOR UPDATE SKIP LOCKED`, führt Fetch/ACL/Pipeline/Index-Writer aus und schreibt
+  Dokumente, Versionen, Chunks/Vektoren, ACL-Metadaten und Outbox-Events transaktional; Parser-
+  Fehler landen mit Fehlerklasse in `pipeline_runs` und im Dead-Letter, ohne andere Jobs zu stoppen.
 - Enterprise-Konnektoren können als separate Container/Images ausgeliefert werden, um die
   Apache-2.0-Kernlizenz nicht zu vermischen (ADR-014).
 - Jeder Konnektor muss eine gemeinsame Contract-Test-Suite bestehen: Config-Validierung,

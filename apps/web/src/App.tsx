@@ -68,10 +68,10 @@ const LAYERS: Layer[] = [
     number: '02',
     title: 'Modulare Index-Pipeline',
     description:
-      'Parsing, Chunking, Enrichment und Embeddings als versionierte, deklarative Pipeline – mit PostgreSQL/pgvector als Baseline und Qdrant/OpenSearch für Enterprise.',
-    examples: 'map/v1 Specs · Drizzle · pgvector · Worker',
-    milestone: 'H5.3–H5.4',
-    status: 'planned',
+      'Durable Postgres-Job-Queue, Parser/Enricher/Chunker/Embedder/Index-Writer, versionierte map/v1-Specs, Dry-Run und idempotente Chunks/Vektoren; Hybrid-Query folgt in H5.4.',
+    examples: 'map/v1 Specs · Drizzle · pgvector/tsvector · Worker',
+    milestone: 'H5.3',
+    status: 'available',
     icon: Database,
   },
   {
@@ -106,7 +106,10 @@ const APPS = [
     name: 'query-api',
     role: 'Hono-Query-Plane: Vertrag & Health; Retrieval/Zitate folgen in H5.4',
   },
-  { name: 'worker', role: 'Bun-Worker mit Health/Heartbeat; Queue-Consumer folgt in H5.3' },
+  {
+    name: 'worker',
+    role: 'Bun-Worker: Postgres-Queue-Consumer, Heartbeats, Retry/Dead-Letter, Ingestion-Pipeline',
+  },
   { name: 'mock-llm', role: 'Deterministischer OpenAI-kompatibler Mock für Dev & Tests' },
 ];
 
@@ -121,9 +124,12 @@ const PACKAGES = [
   { name: '@map/ui', role: 'shadcn/ui-Komponenten (Button, Badge, Card, Alert, …) + cn()' },
   {
     name: '@map/db',
-    role: 'Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-Repositories',
+    role: 'Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-Repositories',
   },
-  { name: '@map/pipeline', role: 'Knoten-Registry und Pipeline-Plan-Kompilierung (H5.3 Basis)' },
+  {
+    name: '@map/pipeline',
+    role: 'Parser/Enricher/Chunker/Embedder, Cache, Dry-Run-CLI, Plan-Kompilierung',
+  },
   {
     name: '@map/connector-sdk',
     role: 'Connector-Protokoll, Change-Events, Checkpoints, Contract-Test-Kit, Registry',
@@ -161,14 +167,14 @@ const ROLLOUT = [
   {
     id: 'H5.3',
     title: 'Ingestion- & Pipeline-Runner',
-    status: 'next' as const,
+    status: 'done' as const,
     description:
-      'Durable Job-Queue auf PostgreSQL, Parser-/Chunker-/Embedder-/Index-Writer-Knoten, Dry-Run und Idempotenz.',
+      'Durable Postgres-Job-Queue mit SKIP LOCKED/Heartbeats/Retry/Dead-Letter, Parser-/Enricher-/Chunker-/Embedder-/Index-Writer-Pipeline, Redis-Embedding-Cache, Dry-Run-API/CLI sowie idempotente Chunks/Vektoren/Tombstones.',
   },
   {
     id: 'H5.4',
     title: 'Hybrid-Index & Query-API mit Quellenangaben',
-    status: 'planned' as const,
+    status: 'next' as const,
     description:
       'pgvector + FTS, RRF-Fusion, Reranking, ACL-Durchsetzung im Query-Pfad, Zitationsvalidierung und G1-Evaluation.',
   },
