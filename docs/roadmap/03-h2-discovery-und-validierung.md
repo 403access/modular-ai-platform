@@ -108,6 +108,40 @@ Differenzierungspotenzial.
 abschließend spezifiziert und müssen in Spikes (H6.1) geprüft werden. SMB-ACLs erfordern
 eine saubere Auflösung von SIDs zu Benutzern/Gruppen über AD/Entra ID (H6.2).
 
+## H2.3 – Evaluations- & Benchmark-Framework
+
+**Ziel:** Qualität objektiv, reproduzierbar und vergleichbar messen – über Retrieval, Antwort,
+Berechtigungen, Latenz und Kosten hinweg. Hersteller-Claims wie „95 % Genauigkeit“ werden durch
+ein eigenes, offenes Testverfahren ersetzt.
+
+**Vorgehen:**
+
+1. **Evaluationsdimensionen definieren:** Komponenten- (Parser/Chunker), Retrieval-, Antwort-,
+   Berechtigungs- und Betriebsmetriken.
+2. **Goldsets aufbauen:** mehrsprachige Fragen (DE/EN, Perspektive FR), verschiedene Fragetypen
+   (Faktensuche, Multi-Hop, strukturiert, unbeanntwortbar) und ACL-Szenarien.
+3. **Harness spezifizieren:** versionierte Testfälle, isolierte Testmandanten, reproduzierbare
+   Läufe, maschinenlesbare Reports.
+4. **Schwellenwerte und Gates festlegen:** Mindestwerte für MVP (G1) und Enterprise (G2),
+   harte Abbruchkriterien (z. B. ACL-Leak > 0).
+5. **LLM-as-Judge kalibrieren:** Richtermodell gegen menschliche Bewertung prüfen, Grenzen
+   dokumentieren, keine ausschließliche Automatisierung.
+
+**Lieferobjekt:** [Evaluations- & Benchmark-Framework](../validierung/03-evaluationsframework.md)
+(`docs/validierung/03-evaluationsframework.md`).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Metrik hat Definition, Formel/Berechnungslogik, Zielwert und Erhebungsmethode.
+- [x] ACL-Leak-Tests sind ein hartes Gate (Zielwert exakt null).
+- [x] Fragetypen, Sprachabdeckung und Datenherkunft der Goldsets sind beschrieben.
+- [x] Ein Report-Template macht Ergebnisse zwischen Versionen und Konfigurationen vergleichbar.
+- [x] Die Grenzen von LLM-as-Judge und Vendor-Benchmarks sind dokumentiert.
+
+**Abhängigkeiten/Risiken:** Goldsets benötigen freigegebene oder synthetische Daten; echte
+Kundendaten dürfen nur mit Einwilligung und in isolierter Umgebung verwendet werden. Gefahr
+der Überanpassung an kleine Testsets → getrennte Dev-/Holdout-Sets und regelmäßige Rotation.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
