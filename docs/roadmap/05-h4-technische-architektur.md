@@ -188,6 +188,35 @@ Presidio-Erkennung für deutsche PII (z. B. Steuer-ID, Personalnummer) benötigt
 Recognizer und Evaluation. Risiko: Fehlerkennungen reduzieren Antwortqualität → Schwellenwerte
 konfigurierbar, Telemetrie und manuelle Stichproben.
 
+## H4.6 – Datenmodell & API-Verträge
+
+**Ziel:** Ein konsistentes, mandantenfähiges Datenmodell und stabile API-Verträge schaffen, auf
+denen Studio, CLI, SDKs und Partnerintegrationen aufbauen können.
+
+**Umfang:**
+
+- ER-Modell und Kernentitäten (Mandanten, Nutzer, Quellen, Dokumente, Chunks, ACLs, Pipelines,
+  Jobs, Evaluationen, Audit, Query-Logs).
+- API-Konventionen: Authentifizierung, Autorisierung, Fehlerformat, Paginierung, Idempotenz,
+  Versionierung, Rate-Limits.
+- Control-API-, Query-API- und Streaming-Verträge mit Beispielen.
+- Event-/Webhook-Schema und SDK-/OpenAPI-Strategie.
+- Mandanten-/ACL-Schutz in jeder Schnittstelle.
+
+**Lieferobjekt:** [Datenmodell & API-Verträge](../technische-architektur/06-datenmodell-und-apis.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Entität hat Zweck, Schlüsselbeziehungen und Mandantenbindung.
+- [x] Query-API liefert ein klar definiertes Antwortobjekt mit Quellen, Status und Usage.
+- [x] ACL-/Mandantenregeln sind Teil der API-Verträge (nicht nur der Implementierung).
+- [x] Fehler-, Idempotenz- und Versionierungsregeln sind einheitlich definiert.
+- [x] Events/Webhooks enthalten keine sensiblen Inhalte und sind signiert.
+
+**Abhängigkeiten/Risiken:** Das Schema wird in H5 als Alembic-Migration umgesetzt; Änderungen
+erfolgen additiv mit Migrationspfad. Offene Punkte: physische Mandantenpartitionierung und
+Aufbewahrung großer Audit-/Query-Log-Bestände (H6.3/H7.2).
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -198,4 +227,5 @@ konfigurierbar, Telemetrie und manuelle Stichproben.
 - [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
 - [Pipeline-Engine](../technische-architektur/03-pipeline-engine.md)
 - [Indexierung & Retrieval](../technische-architektur/04-indexierung-und-retrieval.md)
+- [KI-Gateway & Governance](../technische-architektur/05-ki-gateway-und-governance.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
