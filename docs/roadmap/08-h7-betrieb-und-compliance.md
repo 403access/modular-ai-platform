@@ -161,6 +161,40 @@ qualifizierte Rechtsberatung erfolgen; das Dokument liefert die fachliche Grundl
 Modellrouten und Managed-Service-Szenarien erfordern zusätzliche Subprozessoren- und
 Transferprüfungen.
 
+## H7.4 – Security-Hardening, Pen-Test & Supply-Chain-Sicherheit
+
+**Ziel:** Angriffsflächen systematisch reduzieren, die Lieferkette absichern und durch
+unabhängige Prüfung nachweisen, dass die Sicherheitsversprechen der Plattform belastbar sind.
+
+**Umfang:**
+
+- **Hardening-Baselines:** Betriebssystem/Host, Container, Kubernetes, Reverse Proxy/TLS,
+  PostgreSQL/Redis/S3, Observability, Identity/Session, Secrets, Crawler/Egress.
+- **Anwendungs-/LLM-Härtung:** Security-Header/CSP, Session-/Cookie-Regeln, Eingabe- und
+  Output-Validierung, Prompt-Injection-Abwehr, Rate-Limits, Re-Hydrations-Schutz.
+- **Supply-Chain-Sicherheit:** gepinnte Abhängigkeiten, Lockfiles mit Hashes, SBOM pro Release,
+  Image-Signierung/Verifikation, Secret-/SAST-/Dependency-Scans in CI, Lizenz-Gate,
+  Branch-Schutz/Review-Pflicht, Build-Provenienz.
+- **Schwachstellenmanagement:** Severity-SLAs (kritisch ≤ 7 Tage, hoch ≤ 30 Tage, mittel ≤ 90
+  Tage), Advisory-Prozess, Patch-Rollout, Ausnahmen mit Ablaufdatum.
+- **Pen-Test & Red-Team:** Scope, Regeln, Zielsysteme, Methodik (Black-/Grey-Box), Findings-
+  Management und Remediation-Nachtest.
+- **Security-Go-Live-Checkliste** und Übergabe an Kunden/Partner.
+
+**Lieferobjekt:** [Security-Hardening, Pen-Test & Supply Chain](../betrieb/04-security-hardening.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Hardening-Baselines sind je Komponente konkret und prüfbar beschrieben.
+- [x] Supply-Chain-Kontrollen sind in CI/CD verankert (SBOM, Signierung, Scans, Lizenzen).
+- [x] Pen-Test-/Red-Team-Scope und Remediation-Prozess sind definiert.
+- [x] Keine kritischen oder hohen Findings ohne dokumentierten Fix/Plan vor Gate G2.
+- [x] Go-Live-Checkliste deckt Security, Secrets, Netzwerk, Monitoring und Nachweise ab.
+
+**Abhängigkeiten/Risiken:** Pen-Test-Kapazität muss früh gebucht werden; Findings können
+Architektur-/Policy-Änderungen erfordern (Puffer in H6.5). Risiko: Neue Abhängigkeiten
+umgehen das Lizenz-Gate → CI erzwingt Prüfung; Dependabot-/Renovate-Updates mit Review.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -170,5 +204,6 @@ Transferprüfungen.
 - [Deployment-Topologien](../betrieb/01-deployment-topologien.md)
 - [SRE & Runbooks](../betrieb/02-sre-und-runbooks.md)
 - [DSGVO & Compliance-Paket](../betrieb/03-dsgvo-und-compliance.md)
+- [Security-Hardening & Pen-Test](../betrieb/04-security-hardening.md)
 - [Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md)
 - [Sicherheit & DSGVO](../technische-architektur/08-sicherheit-und-dsgvo.md)
