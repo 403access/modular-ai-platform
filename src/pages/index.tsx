@@ -205,7 +205,7 @@ export default function Home(): ReactNode {
                 <strong>Produktarchitektur</strong>
                 <span>Module, Rollen, User Journeys, Editions und nicht-funktionale Anforderungen.</span>
               </Link>
-              <Link className={styles.docCard} to="/docs/roadmap/h4-technische-architektur">
+              <Link className={styles.docCard} to="/docs/technische-architektur/systemuebersicht">
                 <span className={styles.docCardKicker}>Technik</span>
                 <strong>Technische Architektur</strong>
                 <span>Konnektoren, Pipeline-Engine, Hybrid-Retrieval, KI-Gateway, APIs und ADRs.</span>
