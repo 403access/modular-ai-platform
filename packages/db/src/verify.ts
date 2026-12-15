@@ -9,6 +9,21 @@ async function main(): Promise<void> {
   const probe = postgres(url, { max: 1, connect_timeout: 5, onnotice: () => {} });
   let extensionCount = 0;
   let tenantsTable: string | null = null;
+  const expectedTables = [
+    'tenants',
+    'sources',
+    'sync_runs',
+    'jobs',
+    'outbox_events',
+    'documents',
+    'document_versions',
+    'chunks',
+    'pipelines',
+    'pipeline_versions',
+    'pipeline_runs',
+    'index_generations',
+  ];
+  const missingTables: string[] = [];
   try {
     const extensionRows = await probe<Array<{ count: number }>>`
       select count(*)::int as count from pg_extension where extname = 'vector'
@@ -18,13 +33,19 @@ async function main(): Promise<void> {
       select to_regclass('public.tenants')::text as table
     `;
     tenantsTable = tableRows[0]?.table ?? null;
+    for (const table of expectedTables) {
+      const rows = await probe<Array<{ table: string | null }>>`
+        select to_regclass(${`public.${table}`})::text as table
+      `;
+      if (rows[0]?.table === null || rows[0]?.table === undefined) missingTables.push(table);
+    }
   } finally {
     await probe.end({ timeout: 2 });
   }
 
-  if (extensionCount !== 1 || tenantsTable !== 'tenants') {
+  if (extensionCount !== 1 || tenantsTable !== 'tenants' || missingTables.length > 0) {
     throw new Error(
-      `Schema verification failed (vector extension count=${extensionCount}, tenants table=${tenantsTable ?? 'missing'})`,
+      `Schema verification failed (vector extension count=${extensionCount}, tenants table=${tenantsTable ?? 'missing'}, missing tables=${missingTables.join(',') || 'none'})`,
     );
   }
 
@@ -54,6 +75,7 @@ async function main(): Promise<void> {
         database: url === DEFAULT_DATABASE_URL ? 'default-local' : 'configured',
         pgvector: true,
         tenantsTable: true,
+        tables: expectedTables,
         crud: 'ok',
       },
       null,

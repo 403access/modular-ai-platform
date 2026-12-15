@@ -1,6 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import { getTableColumns, getTableName } from 'drizzle-orm';
-import { DEFAULT_DATABASE_URL, databaseUrl, tenants, toWorkspaceRecord } from '../src';
+import {
+  chunks,
+  DEFAULT_DATABASE_URL,
+  databaseUrl,
+  dedupeKeyForIngest,
+  documents,
+  indexGenerations,
+  jobs,
+  mapAclForIndex,
+  outboxEvents,
+  pipelineRuns,
+  pipelines,
+  pipelineVersions,
+  tenants,
+  toWorkspaceRecord,
+} from '../src';
 
 describe('database schema baseline', () => {
   test('tenants table exposes tenant/workspace fields', () => {
@@ -43,5 +58,117 @@ describe('database schema baseline', () => {
       createdAt: '2026-12-15T10:00:00.000Z',
       updatedAt: '2026-12-15T10:00:00.000Z',
     });
+  });
+});
+
+describe('H5.3 ingestion schema and ACL/queue helpers', () => {
+  test('registers jobs, outbox, documents, chunks and pipeline tables/columns', () => {
+    expect(getTableName(jobs)).toBe('jobs');
+    expect(getTableName(outboxEvents)).toBe('outbox_events');
+    expect(getTableName(documents)).toBe('documents');
+    expect(getTableName(chunks)).toBe('chunks');
+    expect(getTableName(pipelineRuns)).toBe('pipeline_runs');
+    expect(getTableName(pipelines)).toBe('pipelines');
+    expect(getTableName(pipelineVersions)).toBe('pipeline_versions');
+    expect(getTableName(indexGenerations)).toBe('index_generations');
+    expect(Object.keys(getTableColumns(jobs))).toEqual(
+      expect.arrayContaining([
+        'id',
+        'tenantId',
+        'queue',
+        'jobType',
+        'payload',
+        'status',
+        'dedupeKey',
+        'attempts',
+        'maxAttempts',
+        'runAfter',
+        'lockedBy',
+        'heartbeatAt',
+        'lastError',
+      ]),
+    );
+    expect(Object.keys(getTableColumns(chunks))).toEqual(
+      expect.arrayContaining([
+        'id',
+        'tenantId',
+        'documentId',
+        'pipelineVersionId',
+        'indexGeneration',
+        'ordinal',
+        'text',
+        'tokenCount',
+        'pageFrom',
+        'pageTo',
+        'sectionPath',
+        'aclStatus',
+        'allowedPrincipals',
+        'deniedPrincipals',
+        'isActive',
+        'embedding',
+        'embeddingModelId',
+        'searchVector',
+      ]),
+    );
+  });
+
+  test('ACL mapping fails closed for partial/unresolved snapshots', () => {
+    expect(
+      mapAclForIndex({
+        status: 'partial',
+        sourceAclVersion: 'acl-1',
+        syncedAt: '2026-12-15T10:00:00.000Z',
+        entries: [{ principalRef: 'everyone', effect: 'allow', resolved: true }],
+      }),
+    ).toEqual({
+      aclStatus: 'partial',
+      aclVersion: 'acl-1',
+      allowedPrincipals: [],
+      deniedPrincipals: [],
+    });
+    expect(
+      mapAclForIndex({
+        status: 'valid',
+        sourceAclVersion: 'acl-2',
+        syncedAt: '2026-12-15T10:00:00.000Z',
+        entries: [
+          { principalRef: 'group:internal', effect: 'allow', resolved: true },
+          { principalRef: 'user:a', effect: 'allow', resolved: false },
+        ],
+      }),
+    ).toMatchObject({ aclStatus: 'partial', allowedPrincipals: [] });
+    expect(
+      mapAclForIndex({
+        status: 'valid',
+        sourceAclVersion: 'acl-3',
+        syncedAt: '2026-12-15T10:00:00.000Z',
+        entries: [
+          { principalRef: 'group:internal', effect: 'allow', resolved: true },
+          { principalRef: 'group:internal', effect: 'allow', resolved: true },
+          { principalRef: 'user:b', effect: 'deny', resolved: true },
+        ],
+      }),
+    ).toEqual({
+      aclStatus: 'valid',
+      aclVersion: 'acl-3',
+      allowedPrincipals: ['group:internal'],
+      deniedPrincipals: ['user:b'],
+    });
+  });
+
+  test('dedupe key is stable for identical document refs and changes with content identity', () => {
+    const ref = {
+      externalId: 'web://example.test/a',
+      canonicalUri: 'web://example.test/a',
+      title: 'a',
+      mimeType: 'text/html',
+      sizeBytes: 10,
+      sourceModifiedAt: '2026-12-01T00:00:00.000Z',
+      contentHash: 'hash-1',
+    };
+    const first = dedupeKeyForIngest('source-1', ref);
+    expect(first).toBe(dedupeKeyForIngest('source-1', { ...ref }));
+    expect(dedupeKeyForIngest('source-2', ref)).not.toBe(first);
+    expect(dedupeKeyForIngest('source-1', { ...ref, contentHash: 'hash-2' })).not.toBe(first);
   });
 });
