@@ -8,4 +8,119 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 
 # H5 – MVP – Sovereign Core
 
-> **Status:** Platzhalter. Die vollständige Sub-Level-Roadmap wird im Pull Request zu H5 ergänzt.
+| Merkmal | Ausprägung |
+| --- | --- |
+| **Phase** | 1 – MVP |
+| **Zeitfenster** | Wochen 5–20 (16 Wochen) |
+| **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
+| **Status** | Abgeschlossen (Dokumentations-PR H5) |
+| **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
+
+## Ziel
+
+H5 liefert den ersten durchgängigen, souverän betreibbaren Durchstich: Eine Quelle wird
+angebunden, Inhalte werden geparst, gechunkt, eingebettet und in einen Hybrid-Index geschrieben;
+Nutzer:innen stellen Fragen und erhalten zitierte Antworten, die Berechtigungen der Quelle
+respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose installierbar.
+
+## Leitplanken
+
+- **Scope-Disziplin:** Genau vier Baseline-Konnektoren (SMB, Web, S3, M365 read-only), ein
+  Indexprofil (`baseline-pg`), ein Query-Profil, keine Enterprise-Konnektoren.
+- **Vertikale Scheiben:** Jede Woche endet mit einem lauffähigen End-to-End-Pfad, nicht mit
+  isolierten Bibliotheken.
+- **Sicherheits- und Qualitätsgates von Beginn an:** ACL-Tests und Eval-Harness sind Teil der
+  Definition of Done, nicht Nacharbeit.
+- **Souveräner Default:** Der MVP funktioniert vollständig ohne externe Modellroute (lokale
+  Embedding-/Rerank-Modelle, lokales oder EU-gehostetes LLM optional).
+- **Open-Core-Basis:** Repository-Struktur, Lizenzheader und Beitragsregeln sind ab H5.1
+  konsistent mit ADR-014.
+
+## Exit-Kriterien
+
+- [ ] End-to-End-Demo: SMB-/Web-/S3-Quelle → Pipeline → zitierte Antwort in ≤ 15 Minuten
+      (vorbereitete Umgebung) nutzbar.
+- [ ] Mindestens 1.000 Dokumente in einer Referenzinstanz indexiert und abfragbar.
+- [ ] Alle Abnahmeszenarien UJ-01 bis UJ-05 aus H3.3 bestanden.
+- [ ] Evaluationsreport G1: ACL-Leak = 0, Recall@10 ≥ 0,85, Faithfulness ≥ 0,90,
+      Citation Precision ≥ 0,95, p95-Latenz ≤ 8 s (Referenzhardware).
+- [ ] Docker-Compose-Referenz-Deployment funktioniert auf frischer VM; Backup/Restore getestet.
+- [ ] Release `v0.1.0` mit Apache-2.0-Kern, SBOM, Dokumentation und Changelog veröffentlicht.
+
+## Sub-Level-Roadmap
+
+| ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- |
+| **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen |
+| **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen |
+| **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Abgeschlossen |
+| **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Abgeschlossen |
+| **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Abgeschlossen |
+
+**Gesamtaufwand (Richtwert):** ca. 60 Personentage Entwicklung + 10 PT Dokumentation/Abnahme.
+Bei einem Kernteam von 2–3 Entwickler:innen entspricht das dem 16-Wochen-Fenster.
+
+## H5.1 – Engineering-Baseline, Repo-Struktur & CI/CD-Gates
+
+**Ziel:** Ein belastbares Entwicklungsfundament schaffen, auf dem alle weiteren MVP-Sub-Tasks
+ohne Reibungsverluste aufbauen können.
+
+**Umfang:**
+
+- **Monorepo-Struktur** (Vorschlag):
+  ```text
+  apps/
+    control-api/        FastAPI Control Plane
+    query-api/          FastAPI Query Plane
+    worker/             Ingestion-/Eval-/Maintenance-Worker
+    studio/             React/TypeScript SPA
+  packages/
+    core/               Domänenmodelle, Config, Policy, Fehler
+    connector-sdk/      Connector-Protokoll, Contract-Test-Kit
+    pipeline/           Spec-Schema, Knoten-Registry, Runner
+    index-adapters/     pgvector/FTS, Qdrant, OpenSearch
+    gateway-client/     Typisierter LiteLLM-Client
+    eval-harness/       Goldset-Loader, Metriken, Reports
+  deploy/
+    compose/            Referenz-Compose + .env.example
+    helm/               Helm-Chart (Start in H5.5/H7)
+  docs/                 Docusaurus (dieses Repository)
+  ```
+- **Werkzeuge:** Python 3.12 mit `uv` (oder pip-tools) und `ruff`/`mypy`/`pytest`; Frontend mit
+  Vite, ESLint, Vitest; `pre-commit`-Hooks.
+- **CI-Gates (GitHub Actions):**
+  - Lint, Typecheck, Unit- und Integrationstests (mit PostgreSQL/pgvector-Service),
+  - OpenAPI-Schema-Validierung, Migrationscheck (Alembic upgrade/downgrade),
+  - Secret-Scan, Dependency-/Container-Scan, Lizenz-Gate (AGPL im Kern verboten),
+  - Docusaurus-Build (bestehender Workflow),
+  - Eval-Smoke (G0/G4-Minimalkorpus) als Pflichtjob.
+- **Test-Baseline:** Unit-Tests für Kernlogik, Integrationstests gegen echte Container
+  (Testcontainers), Contract-Test-Kit für Konnektoren, ACL-Testgerüst.
+- **Lokale Entwicklung:** `make dev`/`docker compose -f deploy/compose/docker-compose.dev.yml up`
+  startet Postgres/pgvector, Redis, MinIO, LiteLLM (Mock/Testmodell), Control-/Query-API, Worker.
+- **Eval-Runner E0:** CLI (`map-eval run --suite g0-smoke`), JSONL-Loader, minimale Metriken
+  (Recall@k, Citation Presence, ACL-Leak), JSON/Markdown-Report.
+- **Lizenz/Beitrag:** Apache-2.0-Lizenzdatei, SPDX-Header, `CONTRIBUTING.md`, DCO-Check im CI,
+  `SECURITY.md`.
+
+**Lieferobjekte:** Repo-Gerüst, CI-Workflows, Dev-Compose, `packages/eval-harness` (E0),
+`CONTRIBUTING.md`, `SECURITY.md`, Lizenzdatei.
+
+**Akzeptanzkriterien:**
+
+- [ ] Frischer Clone startet die Dev-Umgebung mit einem Befehl; Healthchecks aller Dienste grün.
+- [ ] CI blockiert Merges bei Lint-/Test-/Lizenz-/Secret-Fehlern.
+- [ ] Eval-Smoke-Lauf erzeugt Report und schlägt bei simuliertem ACL-Leak fehl.
+- [ ] Alembic-Migrationen laufen vorwärts und rückwärts.
+
+**Abhängigkeiten/Risiken:** ADR-011 (PostgreSQL-Queue) und ADR-002 (Python-Stack) werden hier
+erstmals praktisch validiert. Risiko: Zu viele CI-Gates verlangsamen die frühe Iteration →
+Pflicht-Gates schlank halten (< 10 min), erweiterte Scans nächtlich.
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H4 – Technische Architektur & ADRs](./05-h4-technische-architektur.md)
+- [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
+- [Nicht-funktionale Anforderungen](../produktarchitektur/06-nfr-und-qualitaetsziele.md)
+- [Evaluationsframework](../validierung/03-evaluationsframework.md)
