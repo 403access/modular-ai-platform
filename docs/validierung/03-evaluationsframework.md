@@ -123,6 +123,25 @@ Jede Frage im Dataset enthält: `id`, `dataset_version`, `locale`, `query_type`,
 - Versionierung: Datasets liegen als JSONL in einem eigenen Repository/Ordner mit SemVer
   (`g1-2027.1`), Änderungen werden reviewt.
 
+### 3.4 Umsetzungsstand H5.4 – G1-Baseline und Judge v1
+
+- **Harness-Erweiterung:** Metriken für Faithfulness und Citation Precision sowie p95-Latenz sind
+  implementiert; `eval:g1` prüft ACL-Leak = 0, Recall@10 ≥ 0,85, Citation Presence ≥ 0,95,
+  Faithfulness ≥ 0,90, Citation Precision ≥ 0,95 und p95 ≤ 8 s. `eval:acl` führt 33 Szenarien mit
+  überlappenden Gruppen, explizitem Deny, Partial-ACL und Cross-Tenant-Fällen aus.
+- **Judge v1:** deterministischer Token-Overlap-Judge (kein LLM), bewusst als reproduzierbare
+  Baseline gekennzeichnet. Die Kalibrierung gegen menschliche Bewertung/LLM-Judge auf
+  Referenzhardware bleibt Teil der formalen G1-Abnahme in H5.5.
+- **Modellkandidaten (H5.5-Auswahl):** Im Dev/E2E-Stack sind `mock-embed`, `mock-rerank` und
+  `mock-chat` über LiteLLM aktiv (deterministisch, lizenzfrei, Latenz < 8 s im E2E). Als reale
+  souveräne Kandidaten sind geplant und noch nicht auf Referenzhardware gemessen:
+  1. Embeddings: `bge-m3` oder `multilingual-e5-large` (Dimension/Modell im Indexprofil pflegen),
+  2. Reranking: `bge-reranker-v2-m3` (Cross-Encoder über Gateway),
+  3. LLM: lokales Modell via vLLM (z. B. Qwen2.5-Instruct) oder EU-gehostete Route gemäß
+     Modell-Policy.
+  Auswahlkriterien: Qualität auf G1 (Recall/Faithfulness/Citation Precision), p95-Latenz, Lizenz
+  (Apache-2.0/MIT bzw. EU-Route), Betriebsressourcen.
+
 ## 4. Evaluations-Harness
 
 ### 4.1 Architektur

@@ -65,12 +65,13 @@ erDiagram
 | **outbox_event** | Zuverlässige Ereignisweiterleitung | `id`, `tenant_id`, `aggregate_type`, `aggregate_id`, `event_type`, `payload` (JSONB), `created_at`, `processed_at`, `attempts` | in derselben Transaktion wie Datenänderung |
 | **job** | Durable Job-Queue | `id`, `tenant_id`, `queue`, `job_type`, `payload`, `status`, `dedupe_key`, `run_after`, `attempts`, `max_attempts`, `locked_by`, `locked_at` | `FOR UPDATE SKIP LOCKED`; Dead-Letter nach `max_attempts` |
 
-> **Umsetzungsstand H5.3:** `tenants`, `sources`, `sync_runs`, `jobs`, `outbox_events`,
-> `documents`, `document_versions`, `chunks` (pgvector + generiertes `search_vector`), `pipelines`,
-> `pipeline_versions`, `pipeline_runs` und `index_generations` sind als Drizzle-Tabellen in
-> `packages/db/src/schema.ts` implementiert (Migrationen `0000`–`0003`). `sources.config` enthält
+> **Umsetzungsstand H5.4:** `tenants`, `sources`, `sync_runs`, `jobs`, `outbox_events`,
+> `documents`, `document_versions`, `chunks` (pgvector + HNSW + generiertes `search_vector` mit GIN),
+> `pipelines`, `pipeline_versions`, `pipeline_runs`, `index_generations` sowie `query_log`
+> (Metadaten ohne Rohinhalte) und `feedback` sind als Drizzle-Tabellen in
+> `packages/db/src/schema.ts` implementiert (Migrationen `0000`–`0004`). `sources.config` enthält
 > ausschließlich nicht-geheime Einstellungen und Secret-Referenzen (`env:NAME`), niemals aufgelöste
-> Secrets. Principals, Audit-Events und Model-Policies folgen in H5.4/H6.3.
+> Secrets. Principals, Audit-Events und Model-Policies folgen in H6.3.
 
 ### 1.3 Mandantentrennung im Schema
 

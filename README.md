@@ -1,14 +1,14 @@
 # Modular AI Platform
 
 Souveräne Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage für Europa –
-als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.3-Ingestion-Baseline
+als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.4-Baseline
 und CI-Gates.
 
 - **Dokumentation:** <https://403access.github.io/modular-ai-platform/>
 - **Status:** H5.1 Engineering Baseline, H5.2 Connector-SDK/Baseline-Konnektoren (SMB, Web, S3, M365
-  read-only) und H5.3 Ingestion & Pipeline-Runner (Postgres-Queue, Parser/Chunker/Embedder,
-  Index-Writer, Dry-Run) sind umgesetzt. Die Query-API (H5.4) antwortet bewusst mit
-  `501 Problem Details`, statt Antworten zu simulieren.
+  read-only), H5.3 Ingestion & Pipeline-Runner und H5.4 Hybrid-Index & Query-API (pgvector-HNSW,
+  tsvector/GIN, RRF, Reranking, ACL-Fail-Closed, Zitate, SSE, Feedback, G1-Baseline) sind umgesetzt.
+  Der H5.5-Admin-Ausbau, echte lokale Modelle und die formale Abnahme stehen noch aus.
 
 ## Tech-Stack
 
@@ -21,6 +21,7 @@ und CI-Gates.
 | Konnektoren | `@map/connector-sdk` (Protokoll, Registry, Contract-Test-Kit) + `@map/connector-smb`, `-web`, `-s3`, `-m365` (read-only) |
 | Datenbank | **PostgreSQL 16 + pgvector**, **Drizzle ORM** + `drizzle-kit` (Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-Repositories) |
 | Ingestion-Pipeline | `@map/pipeline`: HTML/PDF/DOCX/XLSX/CSV/TXT-Parser, Metadaten-Enrichment, strukturiertes Chunking, Embedding-Cache (Redis), Dry-Run-API/CLI |
+| Hybrid-Index & Query | `@map/index-adapters`: pgvector-HNSW + tsvector/GIN, RRF-Fusion, Reranking-Fallback; `apps/query-api`: Service-Token-Auth, ACL-Fail-Closed, Zitate, Verweigerung, SSE, Query-Log, Feedback |
 | Objektspeicher (Dev) | S3-kompatibles **SeaweedFS** (produktiv: Ceph/EU-Cloud-S3) |
 | KI-Sidecars (Python) | **LiteLLM** (Gateway), später **Presidio** (PII) und **Docling/Tika/Tesseract** (Parsing) – nur dort, wo das Python-Ökosystem dominiert (ADR-016) |
 | Tests / Eval | `bun test`, E0-Eval-Harness (`@map/eval-harness`) mit G0/G4-Datasets und ACL-Gate |
@@ -61,7 +62,7 @@ produktiv verwendet werden. Die Web-App proxied `/api/v1/query*` zur Query API u
 apps/
   web/                  React + Vite + shadcn/ui + TanStack Query + Zustand (Studio)
   control-api/          Hono-Control-Plane: System-Info, Workspaces, Quellen/Sync, Pipelines/Dry-Run
-  query-api/            Hono-Query-Plane: Health, Vertragsprüfung; 501 bis H5.4
+  query-api/            Hono-Query-Plane: Auth, Hybrid-Retrieval, Reranking, Zitate, SSE, Feedback
   worker/               Bun-Worker: Postgres-Queue-Consumer (SKIP LOCKED), Heartbeats, Ingestion-Pipeline
   mock-llm/             Deterministischer OpenAI-kompatibler Mock (Chat, Embeddings, Rerank)
 connectors/
@@ -73,15 +74,15 @@ e2e/                    Playwright-Suite gegen den vollständigen Compose-Stack
 packages/
   core/                 Kernel: Result, AppError/Problem Details, IDs, Config, Logger
   domain/               ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung
-  api/                  Zod-Verträge (Query, System, Connectors, Quellen/Sync, Problem Details, SSE)
+  api/                  Zod-Verträge (Query, System, Connectors, Quellen/Sync, Pipelines, Problem Details, SSE)
   api-client/           Typisierter Fetch-Client + TanStack-Query-Hooks
   ui/                   shadcn/ui-Komponenten (Button, Badge, Card, Alert, Separator, …)
-  db/                   Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-Repositories
+  db/                   Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-/Query-Log-Repositories
   pipeline/             Parser/Enricher/Chunker/Embedder, Cache, Dry-Run-CLI, Plan-Kompilierung
   connector-sdk/        Connector-Protokoll, Change-Events, Checkpoints, ACL-Snapshots, Contract-Kit, Registry
-  index-adapters/       IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter
+  index-adapters/       pgvector-HNSW/tsvector-GIN-Adapter, In-Memory-Referenz, RRF-Fusion, Reranking-Fallback
   gateway-client/       Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM
-  eval-harness/         E0-Eval-CLI, G0/G4-Datasets, Metriken, Reports, ACL-Gate
+  eval-harness/         Eval-CLI, G0/G1/G4-Datasets, Recall/Faithfulness/Citation-Precision/p95, ACL-Gate, Reports
 deploy/
   compose/              docker-compose.yml + LiteLLM-Dev-Konfiguration
   docker/Dockerfile.app Gemeinsames Runtime-Image für Bun-Apps
@@ -102,6 +103,8 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
 | `bun run build` | Bun-Builds der Services + Vite-Build der Web-App |
 | `bun run eval:smoke` | E0-Smoke-Lauf (`g0-smoke`, Fixture-Target); Report unter `reports/` |
 | `bun run eval:leaky` | Negativtest: unsicherer Target muss am ACL-Gate scheitern (Exit ≠ 0) |
+| `bun run eval:g1` | G1-Baseline-Eval (Recall, Faithfulness, Citation Precision, p95, ACL-Leaks) mit Gate |
+| `bun run eval:acl` | G4-ACL-Suite mit 33 Szenarien (überlappende Rechte, Deny, Partial, Cross-Tenant) |
 | `bun run pipeline:dry-run -- --file <pfad>` | Dry-Run eines Dokuments (Chunks, Seiten/Abschnitte, Tokens) als JSON |
 | `bun run db:migrate` | Drizzle-Migrationen anwenden (benötigt Postgres/pgvector) |
 | `bun run db:verify` | pgvector-Extension, `tenants`-Tabelle und CRUD prüfen |
@@ -164,21 +167,49 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
 - **Grenzen (bewusst offen):** Docling/Tika/Tesseract-OCR-Sidecars sind noch nicht angebunden
   (JS-Parser decken die Basisfälle ab); Roh-/Zwischenartefakte werden noch nicht im Objektspeicher
   archiviert – die Quelle bleibt Wahrheit und Retries fetchen/parsen idempotent erneut; die
-  Query-API mit Hybrid-Retrieval folgt in H5.4.
+  Query-API mit Hybrid-Retrieval und Zitaten ist in H5.4 umgesetzt (siehe unten).
 
-## API-Baseline (H5.3)
+## H5.4 – Hybrid-Index & Query-API mit Quellenangaben
+
+- **Index-Adapter `baseline-pg`:** `PgVectorIndexAdapter` in `@map/index-adapters` mit
+  pgvector-HNSW-Index (`vector_cosine_ops`), tsvector-GIN-Volltextsuche (`plainto_tsquery`),
+  Pflichtfiltern (`tenant_id`, aktive Generation, `acl_status='valid'`, `allowed_principals &&`,
+  `NOT denied_principals &&`, aktive Dokumente) und optionalen Filtern (`source_ids`, `languages`,
+  `doc_types`, `modified_after`).
+- **Hybrid-Retrieval:** Dense Top-50 + Lexical Top-50 → RRF-Fusion (k=60) → Reranking der Top-30
+  über das LiteLLM-Gateway (`mock-rerank` via Infinity-Provider) mit RRF-Fallback → Tokenbudget/
+  Top-8-Kontextauswahl; Query-Embedding- und Rerank-Cache mit `cache_hits` in der Usage.
+- **Query-API:** `POST /api/v1/query` mit HS256-Service-Token (`Authorization: Bearer …`,
+  Claims `sub`, `tid`, `groups`, `roles` inkl. `query:read`; Tenant-Bindung; `X-Workspace-Id`
+  muss zur Token-`tid` passen), `answer_mode` `cited`/`strict`/`extractive`, Verweigerung bei
+  fehlender Evidenz (`insufficient_evidence`) und bei ungültigen/fehlenden Zitaten (`blocked`,
+  `citation_validation_failed`), Zitationsvalidierung gegen übergebene Chunks, SSE-Streaming
+  (`status` → `citations` vor erstem `token` → `done`), Query-Log ohne Rohinhalte und Feedback-
+  Endpunkt (nur eigene Queries; Cross-Tenant/-User → 404). Dev-Token-Secret:
+  `QUERY_API_TOKEN_SECRET` (Default nur für lokale Entwicklung).
+- **Evaluation:** G1-Baseline-Dataset (`g1-baseline.jsonl`) mit erweitertem deterministischem
+  Judge v1 (Token-Overlap) für Faithfulness/Citation Precision/p95; G4-ACL-Suite mit 33
+  Szenarien (überlappende Gruppen, explizites Deny, Partial-ACL, Cross-Tenant); CI-Gates
+  `eval:g1`, `eval:acl`, Leaky-Fixture-Negativtest.
+- **Grenzen (bewusst offen):** Die produktiven Modelle sind weiterhin deterministische Mock-Routen;
+  die Auswahl realer Embedding-/Rerank-/LLM-Modelle (z. B. `bge-m3`, `bge-reranker-v2-m3`,
+  lokales LLM via vLLM) und ein LLM-/menschlich kalibrierter Judge auf Referenzhardware stehen in
+  H5.5 aus. Der G1-Report ist aktuell ein reproduzierbarer Baseline-Report auf dem Fixture-Korpus,
+  kein Benchmark-Nachweis. OIDC-Login im Studio und Presidio-PII-Schutz folgen ebenfalls in H5.5/H6.
+
+## API-Baseline (H5.4)
 
 | Dienst | Port (Host) | Endpunkte |
 | --- | --- | --- |
 | Control API | 8001 | `GET /healthz`, `GET /readyz`, `GET /api/v1/system/info`, `GET /api/v1/workspaces`, `GET /api/v1/connectors`, `GET/POST /api/v1/workspaces/{ws}/sources`, `DELETE …/sources/{id}`, `POST …/sources/{id}/test`, `POST …/sources/{id}/sync`, `GET …/sources/{id}/sync-runs`, `GET …/sync-runs/{runId}`, `GET/POST …/pipelines`, `GET/POST …/pipelines/{id}/versions`, `POST …/versions/{v}/validate`, `POST …/versions/{v}/publish`, `GET …/pipelines/{id}/runs`, `POST …/pipelines/dry-run` |
-| Query API | 8002 | `GET /healthz`, `GET /readyz`, `GET /api/v1/query/health`, `POST /api/v1/query` (validiert, `501` bis H5.4), `POST /api/v1/query/{id}/feedback` |
+| Query API | 8002 | `GET /healthz`, `GET /readyz`, `GET /api/v1/query/health` (`pipelineReady=true`), `POST /api/v1/query` (Auth, Answer, SSE), `POST /api/v1/query/{id}/feedback` |
 | Worker | 8003 | `GET /healthz`, `GET /readyz` |
 | Mock-LLM | 8090 | `GET /healthz`, `POST /v1/chat/completions`, `POST /v1/embeddings`, `POST /v1/rerank` |
-| LiteLLM | 4000 | OpenAI-kompatible Routen `mock-chat`, `mock-embed` (Master-Key `sk-map-dev` in Dev) |
+| LiteLLM | 4000 | OpenAI-kompatible Routen `mock-chat`, `mock-embed`, `mock-rerank` (Master-Key `sk-map-dev` in Dev) |
 
 Fehlerantworten folgen RFC 9457 (`application/problem+json`) mit `trace_id`; jede Antwort trägt
-`X-Request-ID`. Die Query-API validiert Anfragen bereits gegen den finalen Zod-Vertrag, führt aber
-noch keine Suche aus.
+`X-Request-ID`. Die Query-API authentifiziert per Service-Token, bindet jeden Request an den
+Mandanten (`tid`) und führt Hybrid-Retrieval, Zitationsprüfung und Verweigerung aus.
 
 ## E2E-Tests (vollständiger Stack)
 
@@ -188,8 +219,9 @@ Hono-APIs, Worker, PostgreSQL/pgvector via Drizzle, LiteLLM, Mock-LLM, SeaweedFS
 - Erreichbarkeit/Readiness aller Services (inkl. Postgres, LiteLLM-Liveliness, S3-Endpunkt),
 - **Drizzle-Persistenz:** Workspace über `@map/db` in PostgreSQL anlegen → Control API liefert ihn
   direkt und über den Nginx-Proxy → Browser-Studio zeigt ihn in der Workspaces-Karte,
-- Query-API-Vertrag: `POST /api/v1/query` → `501 Problem Details` (kein Fake-Answer), Validierung
-  → `400`, Trace-ID-Propagation durch Nginx,
+- Query-API-Vertrag: `GET /api/v1/query/health` (`pipelineReady=true`), `POST /api/v1/query` ohne
+  Token → `401`, ungültige Eingabe → `400`, Trace-ID-Propagation durch Nginx, Feedback unbekannter
+  Query → `404`,
 - LiteLLM-Gateway → Mock-LLM: Chat-Completion, 1024-dim Embeddings, 401 ohne Auth,
 - **S3-Konnektor gegen echtes SeaweedFS:** Bucket über AWS SDK befüllen → Quelle über Control API
   anlegen → Voll-Sync (2 Upserts, ACL valid) → Worker ingestiert innerhalb von ≤ 60 s (Chunks/Vektoren
@@ -202,10 +234,15 @@ Hono-APIs, Worker, PostgreSQL/pgvector via Drizzle, LiteLLM, Mock-LLM, SeaweedFS
   Ingestion, Postgres-Queue-Mechanik (Dedupe, SKIP LOCKED, Retry/Backoff, Dead-Letter,
   Sichtbarkeits-Timeout, Index-Generations-Pointer), Parser-Fehler stoppen den Lauf nicht,
   Stale-Job-Recovery erzeugt keine Duplikate,
+- **H5.4 Hybrid-Query:** echtes S3-Ingestion-Fixture mit ACLs → zitierte Antwort mit Seiten-/Quellbezug,
+  Query-Log ohne Rohinhalt, Cache-Hits, Extraktiv-Modus, ACL-Trennung zweier Nutzer bei identischer
+  Frage, öffentliche Quelle, Filter, unbeanntwortbare Frage (`insufficient_evidence`), SSE
+  (`citations` vor erstem `token`, Abschluss `done`, kein Token bei Verweigerung), Cross-Tenant-
+  Workspace-Block (`403`), Feedback-Isolation (`404`) und eigene Feedback-Persistenz,
 - Browser-Flows: Live-Statuskarten, Fähigkeitslandkarte, Konnektoren-Katalog, Tab-Wechsel über
   Zustand, Dark-Mode-Toggle, keine `pageerror`s.
 
-Aktuell **13 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
+Aktuell **17 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
 `bun run test` (Web gegen lokalen HTTP-Server, S3 gegen Fake-Client, SMB gegen Fake-Transport,
 M365 gegen Mock-Graph inkl. 429-Retry).
 
@@ -228,7 +265,8 @@ Fehlern Compose-Logs, Traces, Screenshots und Videos als Artefakt hoch.
 1. `bun install --frozen-lockfile`
 2. Biome (Lint/Format), Typecheck, Tests, Build
 3. Postgres/pgvector-Service: Migration, Verify, Reset, Verify
-4. E0-Eval-Smoke (muss bestehen) und Leaky-Fixture (muss am ACL-Gate scheitern)
+4. E0-Eval-Smoke, G1-Baseline-Eval (`eval:g1`), G4-ACL-Suite (`eval:acl`, 33 Szenarien) und
+   Leaky-Fixture (muss am ACL-Gate scheitern)
 5. Secret-Scan, Lizenz-Gate, DCO-Check (PRs), Docker-Compose-Validierung
 6. Upload der Eval-Reports als Artefakt
 7. **E2E-Job:** Compose-Stack bauen/starten, Playwright-Chromium installieren, E2E-Suite ausführen,

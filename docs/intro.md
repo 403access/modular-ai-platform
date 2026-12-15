@@ -14,11 +14,11 @@ europäischen Raum. Die Plattform verbindet Enterprise-Konnektoren, eine modular
 Indexierungspipeline, ein zentrales KI-Gateway mit Datenschutz- und Governance-Funktionen sowie
 reproduzierbares Self-Hosting zu einem durchgängigen Baukasten.
 
-> **Stand:** Dezember 2026 · Dokumentationsstand und H5.1–H5.3-Engineering-Baseline
+> **Stand:** Dezember 2026 · Dokumentationsstand und H5.1–H5.4-Engineering-Baseline
 > (Bun-/TypeScript-Monorepo, Hono-APIs, Compose-Dev-Stack, Connector-SDK, Ingestion- & Pipeline-
-> Runner, E0-Eval-Harness). Die Query-API mit Hybrid-Retrieval (H5.4) ist noch nicht implementiert;
-> es gibt keine Förderzusage, kein produktionsreifes Produkt und keine geprüften Benchmark-
-> Ergebnisse.
+> Runner, Hybrid-Index & Query-API mit Zitaten, Eval-Harness). Produktive Modelle, Admin-Studio-
+> Ausbau und formale G1-Abnahme (H5.5) stehen noch aus; es gibt keine Förderzusage, kein
+> produktionsreifes Produkt und keine geprüften Benchmark-Ergebnisse.
 
 ## Kurzfassung
 
