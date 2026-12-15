@@ -129,6 +129,36 @@ Verarbeitungsketten (Parsing → Chunking → Anreicherung → Embedding → Ind
 Durchsätzen kann ein optionaler Broker-Adapter nötig werden. Risiko: Zu viele Knotentypen im
 MVP → Fokus auf Parser, Chunker, Enricher, Embedder, Index-Writer.
 
+## H4.4 – Indexierungs- & Retrieval-Layer
+
+**Ziel:** Eine mehrsprachige, hybride und berechtigungskonforme Such- und Antwortschnittstelle,
+die semantische, lexikalische und strukturierte Abfragen kombiniert und jede Antwort auf
+prüfbare Quellen stützt.
+
+**Umfang:**
+
+- Indexprofile und `IndexAdapter`-Schnittstelle (pgvector/Postgres-FTS als Baseline,
+  Qdrant/OpenSearch als Enterprise-Profil).
+- Hybrid-Retrieval mit Pflichtfiltern, RRF-Fusion, Cross-Encoder-Reranking und ACL-Nachprüfung.
+- Query-Router (semantisch, Faktensuche, Metadaten, strukturiert/Text-to-SQL mit Guardrails).
+- Kontextaufbau, Zitationsbildung, Verweigerungsmodus und Answer-Modi.
+- Cache-Sicherheit (ACL-/Tenant-Bindung), Konsistenz, Löschung, Skalierung und Fehlermodi.
+
+**Lieferobjekt:** [Indexierung & Retrieval](../technische-architektur/04-indexierung-und-retrieval.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jeder Suchpfad erzwingt Tenant-, ACL- und Filterbedingungen serverseitig (Fail-Closed).
+- [x] Hybride Suche, Reranking und Query-Routing sind als nachvollziehbare Pipeline beschrieben.
+- [x] Zitate werden gegen die tatsächlich verwendeten Chunks validiert; ohne Evidenz keine Antwort.
+- [x] Cache-Keys berücksichtigen Tenant und Berechtigungs-Snapshot (kein ACL-Leak über Cache).
+- [x] Skalierungs- und Fehlerpfade (Index-Ausfall, stale ACLs) sind definiert.
+
+**Abhängigkeiten/Risiken:** Gruppenexpansion zur Query-Zeit ist performancekritisch → Caching
+effektiver Principals pro Nutzer/Session; Qdrant/OpenSearch-Adapter werden erst mit dem
+Enterprise-Profil implementiert und getestet (H6). Text-to-SQL bleibt auf allowlistete
+Read-only-Views beschränkt.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -137,4 +167,5 @@ MVP → Fokus auf Parser, Chunker, Enricher, Embedder, Index-Writer.
 - [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
 - [Systemübersicht](../technische-architektur/01-systemuebersicht.md)
 - [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
+- [Pipeline-Engine](../technische-architektur/03-pipeline-engine.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
