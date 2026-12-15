@@ -1,0 +1,26 @@
+{
+  "name": "@map/eval-harness",
+  "version": "0.1.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "map-eval": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "eval:smoke": "bun run src/cli.ts run --suite g0-smoke"
+  },
+  "dependencies": {
+    "@map/core": "workspace:*",
+    "@map/domain": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
+  }
+}

@@ -1,0 +1,64 @@
+.PHONY: setup dev dev-infra up down logs ps test lint typecheck build eval db-migrate db-reset db-verify security docs-build check
+
+setup:
+	bun install
+
+dev-infra:
+	bun run dev:infra
+
+dev:
+	bun run dev:infra
+	bun run dev
+
+up:
+	docker compose -f deploy/compose/docker-compose.yml up -d --build
+
+down:
+	docker compose -f deploy/compose/docker-compose.yml down
+
+logs:
+	docker compose -f deploy/compose/docker-compose.yml logs -f
+
+ps:
+	docker compose -f deploy/compose/docker-compose.yml ps
+
+test:
+	bun run test
+
+lint:
+	bun run lint
+
+typecheck:
+	bun run typecheck
+
+build:
+	bun run build
+
+eval:
+	bun run eval:smoke
+
+db-migrate:
+	bun run db:migrate
+
+db-reset:
+	bun run db:reset
+
+db-verify:
+	bun run db:verify
+
+security:
+	bun run security:secret-scan
+	bun run security:license
+
+docs-build:
+	bun run docs:typecheck
+	bun run docs:build
+
+check:
+	bun run lint
+	bun run typecheck
+	bun run test
+	bun run build
+	bun run eval:smoke
+	bun run security:secret-scan
+	bun run security:license

@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Tests, Build & Gates
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: map
+          POSTGRES_PASSWORD: map
+          POSTGRES_DB: map
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U map -d map"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://map:map@localhost:5432/map
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint & format check (Biome)
+        run: bun run lint
+
+      - name: Typecheck (workspaces + scripts)
+        run: bun run typecheck
+
+      - name: Unit & contract tests
+        run: bun run test
+
+      - name: Build apps
+        run: bun run build
+
+      - name: Database migrations, verification & reset check
+        run: |
+          bun run db:migrate
+          bun run db:verify
+          bun run db:reset
+          bun run db:verify
+
+      - name: E0 evaluation smoke (fixture must pass)
+        run: bun run eval:smoke
+
+      - name: ACL leak gate must fail closed (leaky fixture must fail)
+        run: |
+          if bun run eval:leaky; then
+            echo "ERROR: leaky fixture unexpectedly passed the ACL gate" >&2
+            exit 1
+          fi
+          echo "Leaky fixture correctly blocked by ACL gate."
+
+      - name: Secret scan
+        run: bun run security:secret-scan
+
+      - name: License gate
+        run: bun run security:license
+
+      - name: DCO sign-off check (pull requests)
+        if: github.event_name == 'pull_request'
+        env:
+          DCO_BASE_REF: origin/${{ github.base_ref }}
+        run: bun run security:dco
+
+      - name: Validate Docker Compose reference stack
+        run: bun run compose:config
+
+      - name: Upload evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: reports/eval-*
+          if-no-files-found: ignore

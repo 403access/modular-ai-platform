@@ -1,0 +1,803 @@
+import type { Capability } from '@map/api';
+import { useQueryHealth, useSystemInfo } from '@map/api-client';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  cn,
+  Separator,
+  Skeleton,
+} from '@map/ui';
+import {
+  ArrowUpRight,
+  BookOpen,
+  CheckCircle2,
+  CircleDashed,
+  Clock3,
+  Database,
+  GitBranch,
+  Layers3,
+  Moon,
+  Plug,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Sun,
+  Terminal,
+} from 'lucide-react';
+import { type ComponentType, type ReactNode, useEffect } from 'react';
+import { type StudioSection, useStudioStore } from './store/studio';
+
+const DOCS_FALLBACK_URL = 'https://403access.github.io/modular-ai-platform/';
+const GITHUB_URL = 'https://github.com/403access/modular-ai-platform';
+
+type Layer = {
+  number: string;
+  title: string;
+  description: string;
+  examples: string;
+  milestone: string;
+  status: 'available' | 'in_progress' | 'planned';
+  icon: ComponentType<{ className?: string }>;
+};
+
+const LAYERS: Layer[] = [
+  {
+    number: '01',
+    title: 'Konnektoren & Ingestion',
+    description:
+      'Quellen deklarativ anbinden, ACLs mitführen und Änderungen inkrementell synchronisieren. Das Connector-SDK steht, die Baseline-Konnektoren folgen in H5.2.',
+    examples: 'M365 · SMB/CIFS · Web · S3 · später DocuWare',
+    milestone: 'H5.2',
+    status: 'in_progress',
+    icon: Plug,
+  },
+  {
+    number: '02',
+    title: 'Modulare Index-Pipeline',
+    description:
+      'Parsing, Chunking, Enrichment und Embeddings als versionierte, deklarative Pipeline – mit PostgreSQL/pgvector als Baseline und Qdrant/OpenSearch für Enterprise.',
+    examples: 'map/v1 Specs · Drizzle · pgvector · Worker',
+    milestone: 'H5.3–H5.4',
+    status: 'planned',
+    icon: Database,
+  },
+  {
+    number: '03',
+    title: 'KI-Gateway & Governance',
+    description:
+      'Alle Modellaufrufe laufen über LiteLLM; Presidio schützt PII vor externen Routen. Der typisierte Gateway-Client und Mock sind bereits im Monorepo.',
+    examples: 'LiteLLM · Presidio · Gateway-Client · EU-first',
+    milestone: 'H5.4',
+    status: 'in_progress',
+    icon: ShieldCheck,
+  },
+  {
+    number: '04',
+    title: 'Self-Hosting & Betrieb',
+    description:
+      'Compose-Referenzstack mit PostgreSQL, Redis, MinIO, LiteLLM und Mock-Modell; Helm und Air-Gapped folgen in der Enterprise-Phase.',
+    examples: 'Docker Compose · Healthchecks · CI-Gates',
+    milestone: 'H5.1 / H5.5',
+    status: 'available',
+    icon: Server,
+  },
+];
+
+const APPS = [
+  { name: 'web', role: 'Studio-SPA: React 19, shadcn/ui, TanStack Query, Zustand, Vite' },
+  {
+    name: 'control-api',
+    role: 'Hono-Control-Plane: System-Info, Readiness, später Quellen/Pipelines',
+  },
+  {
+    name: 'query-api',
+    role: 'Hono-Query-Plane: Vertrag & Health; Retrieval/Zitate folgen in H5.4',
+  },
+  { name: 'worker', role: 'Bun-Worker mit Health/Heartbeat; Queue-Consumer folgt in H5.3' },
+  { name: 'mock-llm', role: 'Deterministischer OpenAI-kompatibler Mock für Dev & Tests' },
+];
+
+const PACKAGES = [
+  { name: '@map/core', role: 'Kernel: Result, AppError/Problem Details, IDs, Config, Logger' },
+  { name: '@map/domain', role: 'ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung' },
+  { name: '@map/api', role: 'Zod-Verträge für Query, System, Problem Details, SSE-Events' },
+  { name: '@map/api-client', role: 'Typisierter Fetch-Client + TanStack-Query-Hooks' },
+  { name: '@map/ui', role: 'shadcn/ui-Komponenten (Button, Badge, Card, Alert, …) + cn()' },
+  { name: '@map/db', role: 'Drizzle-Schema, PostgreSQL/pgvector-Migrationen, Readiness-Check' },
+  { name: '@map/pipeline', role: 'Knoten-Registry und Pipeline-Plan-Kompilierung (H5.3 Basis)' },
+  {
+    name: '@map/connector-sdk',
+    role: 'Connector-Protokoll, Change-Events, ACL-Snapshots, Registry',
+  },
+  { name: '@map/index-adapters', role: 'IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter' },
+  { name: '@map/gateway-client', role: 'Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM' },
+  {
+    name: '@map/eval-harness',
+    role: 'E0-Smoke-Harness: G0/G4-Datasets, Metriken, ACL-Gate, Reports',
+  },
+];
+
+const ROLLOUT = [
+  {
+    id: 'H5.1',
+    title: 'Engineering-Baseline, Monorepo & CI-Gates',
+    status: 'done' as const,
+    description:
+      'Bun-Workspaces, Hono-APIs, Drizzle/pgvector, Docker-Compose-Dev-Stack, E0-Eval-Runner, Security-Gates und Studio-Shell sind umgesetzt.',
+  },
+  {
+    id: 'H5.2',
+    title: 'Connector-SDK & Baseline-Konnektoren',
+    status: 'next' as const,
+    description:
+      'SMB, Web, S3 und M365 (read-only) mit Contract-Tests, Delta-Sync, Löschung und ACL-Snapshots.',
+  },
+  {
+    id: 'H5.3',
+    title: 'Ingestion- & Pipeline-Runner',
+    status: 'planned' as const,
+    description:
+      'Durable Job-Queue auf PostgreSQL, Parser-/Chunker-/Embedder-/Index-Writer-Knoten, Dry-Run und Idempotenz.',
+  },
+  {
+    id: 'H5.4',
+    title: 'Hybrid-Index & Query-API mit Quellenangaben',
+    status: 'planned' as const,
+    description:
+      'pgvector + FTS, RRF-Fusion, Reranking, ACL-Durchsetzung im Query-Pfad, Zitationsvalidierung und G1-Evaluation.',
+  },
+  {
+    id: 'H5.5',
+    title: 'Admin-Studio (Minimum) & MVP-Abnahme',
+    status: 'planned' as const,
+    description:
+      'Quellen-Assistent, Pipeline-Ansicht, Query-Playground, Compose-Referenz-Deployment und Release v0.1.0.',
+  },
+];
+
+const SECTIONS: Array<{
+  id: StudioSection;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+}> = [
+  { id: 'overview', label: 'Übersicht', icon: Layers3 },
+  { id: 'architecture', label: 'Architektur', icon: GitBranch },
+  { id: 'rollout', label: 'Nächste Schritte', icon: Terminal },
+];
+
+function capabilityBadge(status: Capability['status']): ReactNode {
+  if (status === 'available') {
+    return <Badge variant="success">Verfügbar</Badge>;
+  }
+  if (status === 'in_progress') {
+    return <Badge variant="warning">In Arbeit</Badge>;
+  }
+  return <Badge variant="secondary">Geplant</Badge>;
+}
+
+function layerBadge(status: Layer['status'], milestone: string): ReactNode {
+  if (status === 'available') {
+    return <Badge variant="success">{milestone} · bereit</Badge>;
+  }
+  if (status === 'in_progress') {
+    return <Badge variant="warning">{milestone} · in Arbeit</Badge>;
+  }
+  return <Badge variant="secondary">{milestone} · geplant</Badge>;
+}
+
+function SectionError({
+  title,
+  message,
+  onRetry,
+  retrying,
+}: {
+  title: string;
+  message: string;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <Alert variant="destructive">
+      <ShieldCheck />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>
+        <p>{message}</p>
+        <Button variant="outline" size="sm" onClick={onRetry} disabled={retrying}>
+          <RefreshCw className={cn(retrying && 'animate-spin')} />
+          Erneut versuchen
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function ControlApiCard({
+  info,
+  isLoading,
+  error,
+  onRetry,
+  retrying,
+}: {
+  info: ReturnType<typeof useSystemInfo>;
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Server className="size-4" />
+          Control API
+        </div>
+        <CardTitle className="text-xl">Control Plane</CardTitle>
+        <CardDescription>System-Info, Readiness und Fähigkeitslandkarte</CardDescription>
+        {info.data !== undefined && (
+          <CardAction>
+            <Badge variant="success">erreichbar</Badge>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {isLoading && (
+          <>
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+          </>
+        )}
+        {!isLoading && error !== null && (
+          <SectionError
+            title="Control API nicht erreichbar"
+            message={error}
+            onRetry={onRetry}
+            retrying={retrying}
+          />
+        )}
+        {!isLoading && error === null && info.data !== undefined && (
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <dt className="text-muted-foreground">Version</dt>
+            <dd className="font-mono">{info.data.version}</dd>
+            <dt className="text-muted-foreground">Edition</dt>
+            <dd>{info.data.edition}</dd>
+            <dt className="text-muted-foreground">API</dt>
+            <dd className="font-mono">{info.data.apiVersion}</dd>
+            <dt className="text-muted-foreground">Umgebung</dt>
+            <dd>{info.data.environment}</dd>
+          </dl>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function QueryApiCard({
+  query,
+  onRetry,
+}: {
+  query: ReturnType<typeof useQueryHealth>;
+  onRetry: () => void;
+}) {
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Database className="size-4" />
+          Query API
+        </div>
+        <CardTitle className="text-xl">Query Plane</CardTitle>
+        <CardDescription>Health-Check, Vertragsprüfung, später Retrieval & Zitate</CardDescription>
+        {query.data !== undefined && (
+          <CardAction>
+            <Badge variant="success">erreichbar</Badge>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {query.isLoading && (
+          <>
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </>
+        )}
+        {!query.isLoading && query.error !== null && (
+          <SectionError
+            title="Query API nicht erreichbar"
+            message={query.error instanceof Error ? query.error.message : 'Unbekannter Fehler'}
+            onRetry={onRetry}
+            retrying={query.isFetching}
+          />
+        )}
+        {!query.isLoading && query.error === null && query.data !== undefined && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={query.data.pipelineReady ? 'success' : 'warning'}>
+                {query.data.pipelineReady ? 'Pipeline bereit' : 'Pipeline folgt in H5.4'}
+              </Badge>
+              <span className="font-mono text-xs text-muted-foreground">v{query.data.version}</span>
+            </div>
+            <p className="leading-relaxed text-muted-foreground">{query.data.detail}</p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function EvalHarnessCard() {
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <CheckCircle2 className="size-4" />
+          Eval Harness
+        </div>
+        <CardTitle className="text-xl">E0 Smoke & ACL-Gate</CardTitle>
+        <CardDescription>
+          Reproduzierbare Metriken statt unbelegter Genauigkeitsclaims
+        </CardDescription>
+        <CardAction>
+          <Badge variant="success">aktiv in CI</Badge>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="leading-relaxed text-muted-foreground">
+          Der E0-Runner prüft G0-Smoke- und G4-ACL-Datasets, berechnet Recall, Citation Presence und
+          Abstention und blockiert bei jedem ACL-Leak.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="outline">G0 Smoke</Badge>
+          <Badge variant="outline">G4 ACL</Badge>
+          <Badge variant="outline">Fail-Closed</Badge>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function OverviewSection({
+  capabilities,
+  loading,
+  error,
+  onRetry,
+  retrying,
+}: {
+  capabilities: Capability[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>MVP-Fähigkeiten</CardTitle>
+          <CardDescription>
+            Status aus der Control-API – die Wahrheit liegt im Code und in den CI-Gates, nicht in
+            dieser Demo-Oberfläche.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2, 3, 4].map((item) => (
+                <Skeleton key={item} className="h-16 w-full" />
+              ))}
+            </div>
+          )}
+          {!loading && error !== null && (
+            <SectionError
+              title="Fähigkeiten nicht verfügbar"
+              message={error}
+              onRetry={onRetry}
+              retrying={retrying}
+            />
+          )}
+          {!loading && error === null && (
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {capabilities.map((capability) => (
+                <li
+                  key={capability.id}
+                  className="flex items-start justify-between gap-3 rounded-lg border bg-background/60 p-3"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium leading-snug">{capability.label}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {capability.milestone}
+                    </p>
+                  </div>
+                  {capabilityBadge(capability.status)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <div>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight">Vier Schichten, ein Builder</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Das Zielbild aus der Dokumentation – jetzt mit sichtbarem Umsetzungsstand.
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {LAYERS.map((layer) => {
+            const Icon = layer.icon;
+            return (
+              <Card key={layer.number} className="h-full">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold tracking-widest text-muted-foreground">
+                      {layer.number}
+                    </span>
+                    {layerBadge(layer.status, layer.milestone)}
+                  </div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Icon className="size-5 text-primary" />
+                    {layer.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {layer.description}
+                  </p>
+                </CardContent>
+                <CardFooter className="mt-auto">
+                  <p className="border-t pt-4 font-mono text-xs text-muted-foreground">
+                    {layer.examples}
+                  </p>
+                </CardFooter>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ArchitectureSection() {
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Server className="size-5 text-primary" />
+              Apps
+            </CardTitle>
+            <CardDescription>Eigenständige Prozesse/Container unter Bun</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              {APPS.map((app) => (
+                <li key={app.name} className="space-y-1">
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold">
+                    apps/{app.name}
+                  </code>
+                  <p className="text-sm text-muted-foreground">{app.role}</p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Layers3 className="size-5 text-primary" />
+              Packages
+            </CardTitle>
+            <CardDescription>
+              Interne Workspaces mit klaren Grenzen: Core, Domain, API, UI, Daten, KI
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              {PACKAGES.map((pkg) => (
+                <li key={pkg.name} className="space-y-0.5">
+                  <code className="font-mono text-xs font-semibold">{pkg.name}</code>
+                  <p className="text-sm text-muted-foreground">{pkg.role}</p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Datenfluss & Verantwortlichkeiten</CardTitle>
+          <CardDescription>
+            Die vertikale Scheibe entsteht in H5.2–H5.4; bereits jetzt gilt: keine Modellaufrufe an
+            Query-API/Worker vorbei und keine ACL-Entscheidung im Client.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ol className="grid gap-3 text-sm md:grid-cols-3">
+            {[
+              ['1', 'Quellen', 'SMB, Web, S3, M365 → Connector-SDK (H5.2)'],
+              ['2', 'Pipeline', 'Parse → Chunk → Enrich → Embed → Index (H5.3)'],
+              ['3', 'Query', 'Hybrid-Retrieval, ACL-Filter, Rerank, Zitate (H5.4)'],
+              ['4', 'Gateway', 'LiteLLM + Mock/EU-Modellroute; Presidio bei externen Routen'],
+              ['5', 'Daten', 'PostgreSQL/pgvector, Redis, MinIO – Drizzle-Migrationen'],
+              ['6', 'Betrieb', 'Compose-Referenzstack, Healthchecks, CI-Gates'],
+            ].map(([number, title, text]) => (
+              <li key={number} className="rounded-lg border bg-background/60 p-3">
+                <p className="font-mono text-xs text-muted-foreground">{number}</p>
+                <p className="font-medium">{title}</p>
+                <p className="mt-1 text-muted-foreground">{text}</p>
+              </li>
+            ))}
+          </ol>
+          <Separator />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['ACL Fail-Closed', 'Fehlende, veraltete oder unauflösbare ACLs geben nichts frei.'],
+              ['Citation-first', 'Generierte Antworten ohne gültige Zitate sind ungültig.'],
+              ['EU-first', 'Standardrouten lokal/EU; externe Modelle nur per Policy-Opt-in.'],
+              ['Open-Core', 'Apache-2.0-Kern, kommerzielle Enterprise-Module, keine AGPL im Kern.'],
+            ].map(([title, text]) => (
+              <div key={title} className="rounded-lg border bg-muted/40 p-3">
+                <p className="text-sm font-semibold">{title}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{text}</p>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function RolloutSection({ docsUrl }: { docsUrl: string }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle>H5 – Vom Fundament zum MVP</CardTitle>
+          <CardDescription>Die nächsten Arbeitspakete gemäß Sub-Level-Roadmap</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="space-y-4">
+            {ROLLOUT.map((step) => (
+              <li key={step.id} className="flex gap-3">
+                <div className="mt-0.5">
+                  {step.status === 'done' && <CheckCircle2 className="size-5 text-emerald-600" />}
+                  {step.status === 'next' && <Clock3 className="size-5 text-amber-600" />}
+                  {step.status === 'planned' && (
+                    <CircleDashed className="size-5 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-muted-foreground">
+                      {step.id}
+                    </span>
+                    <p className="font-medium leading-tight">{step.title}</p>
+                    {step.status === 'done' && <Badge variant="success">umgesetzt</Badge>}
+                    {step.status === 'next' && <Badge variant="warning">als Nächstes</Badge>}
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {step.description}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Terminal className="size-5 text-primary" />
+              Schnellstart
+            </CardTitle>
+            <CardDescription>Lokal mit Bun und Docker Compose</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 font-mono text-xs">
+            {['bun install', 'make dev', 'bun run eval:smoke', 'bun run db:migrate'].map(
+              (command) => (
+                <pre key={command} className="overflow-x-auto rounded-lg bg-muted px-3 py-2">
+                  <code>{command}</code>
+                </pre>
+              ),
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Vertiefen</CardTitle>
+            <CardDescription>Architektur, Roadmap und Entscheidungen</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            <Button asChild>
+              <a href={docsUrl} target="_blank" rel="noreferrer">
+                <BookOpen />
+                Dokumentation öffnen
+                <ArrowUpRight />
+              </a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+                <GitBranch />
+                Repository auf GitHub
+                <ArrowUpRight />
+              </a>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const { activeSection, darkMode, setActiveSection, toggleDarkMode } = useStudioStore();
+  const systemInfo = useSystemInfo();
+  const queryHealth = useQueryHealth();
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
+
+  const docsUrl = systemInfo.data?.docsUrl ?? DOCS_FALLBACK_URL;
+  const infoError =
+    systemInfo.error === null
+      ? null
+      : systemInfo.error instanceof Error
+        ? systemInfo.error.message
+        : 'Control API nicht erreichbar';
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+              <Layers3 className="size-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold leading-tight">Modular AI Platform</p>
+              <p className="text-xs text-muted-foreground">Studio · H5.1 Baseline</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
+              <a href={docsUrl} target="_blank" rel="noreferrer">
+                <BookOpen />
+                Dokumentation
+                <ArrowUpRight />
+              </a>
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={
+                darkMode ? 'Zu hellem Farbschema wechseln' : 'Zu dunklem Farbschema wechseln'
+              }
+              onClick={toggleDarkMode}
+            >
+              {darkMode ? <Sun /> : <Moon />}
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <section className="relative overflow-hidden border-b bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 text-slate-50">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(45,212,191,0.22),transparent_45%)]" />
+        <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
+          <Badge variant="secondary" className="mb-5 bg-white/10 text-teal-200">
+            H5.1 · Engineering Baseline
+          </Badge>
+          <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
+            Souveräne KI-Infrastruktur, jetzt als lauffähiges Fundament.
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            Ein Bun-/TypeScript-Monorepo mit React, shadcn/ui, TanStack Query und Zustand – plus
+            Hono-APIs, PostgreSQL/pgvector, LiteLLM-Gateway, Eval-Harness und CI-Gates.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <a href={docsUrl} target="_blank" rel="noreferrer">
+                <BookOpen />
+                Dokumentation lesen
+              </a>
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              asChild
+              className="border-white/30 bg-white/5 text-white hover:bg-white/15 hover:text-white"
+            >
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+                <GitBranch />
+                GitHub-Repository
+                <ArrowUpRight />
+              </a>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <div className="relative z-10 -mt-8 grid gap-4 md:grid-cols-3">
+          <ControlApiCard
+            info={systemInfo}
+            isLoading={systemInfo.isLoading}
+            error={infoError}
+            onRetry={() => void systemInfo.refetch()}
+            retrying={systemInfo.isFetching}
+          />
+          <QueryApiCard query={queryHealth} onRetry={() => void queryHealth.refetch()} />
+          <EvalHarnessCard />
+        </div>
+
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
+          <nav className="flex flex-wrap gap-2" aria-label="Studio-Bereiche">
+            {SECTIONS.map((section) => {
+              const Icon = section.icon;
+              const active = activeSection === section.id;
+              return (
+                <Button
+                  key={section.id}
+                  variant={active ? 'default' : 'outline'}
+                  size="sm"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActiveSection(section.id)}
+                >
+                  <Icon />
+                  {section.label}
+                </Button>
+              );
+            })}
+          </nav>
+          <p className="text-xs text-muted-foreground">
+            Client-State: Zustand · Server-State: TanStack Query
+          </p>
+        </div>
+
+        <div className="mt-6">
+          {activeSection === 'overview' && (
+            <OverviewSection
+              capabilities={systemInfo.data?.capabilities ?? []}
+              loading={systemInfo.isLoading}
+              error={infoError}
+              onRetry={() => void systemInfo.refetch()}
+              retrying={systemInfo.isFetching}
+            />
+          )}
+          {activeSection === 'architecture' && <ArchitectureSection />}
+          {activeSection === 'rollout' && <RolloutSection docsUrl={docsUrl} />}
+        </div>
+      </main>
+
+      <footer className="border-t py-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>
+            Modular AI Platform · Version {systemInfo.data?.version ?? '0.1.0'} · Community-Baseline
+          </p>
+          <p>H5.1 Engineering Baseline – Demo-Oberfläche ohne produktive Daten.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

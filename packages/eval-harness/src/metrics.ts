@@ -1,0 +1,114 @@
+import type { EvalExample, EvalResponse } from './schema';
+
+export type ExampleResult = {
+  readonly id: string;
+  readonly question: string;
+  readonly queryType: EvalExample['query_type'];
+  readonly answerable: boolean;
+  readonly principal: string;
+  readonly responseStatus: EvalResponse['status'];
+  readonly citations: readonly { chunkId: string; documentId: string }[];
+  readonly recallHit: boolean | null;
+  readonly citationPresent: boolean | null;
+  readonly abstainedCorrectly: boolean | null;
+  readonly aclLeak: boolean;
+  readonly leakedDocumentIds: readonly string[];
+  readonly latencyMs: number;
+};
+
+export type EvalMetrics = {
+  readonly totalExamples: number;
+  readonly answerableExamples: number;
+  readonly unanswerableExamples: number;
+  readonly recallAtK: number;
+  readonly citationPresenceRate: number;
+  readonly abstentionAccuracy: number;
+  readonly aclLeakExamples: number;
+  readonly aclLeakRate: number;
+  readonly errorCount: number;
+  readonly averageLatencyMs: number;
+};
+
+function ratio(numerator: number, denominator: number): number {
+  return denominator === 0 ? 0 : numerator / denominator;
+}
+
+export function evaluateExample(
+  example: EvalExample,
+  response: EvalResponse,
+  latencyMs: number,
+): ExampleResult {
+  const citedDocs = new Set(response.citations.map((citation) => citation.document_id));
+  const citedChunks = new Set(response.citations.map((citation) => citation.chunk_id));
+
+  const recallHit = example.answerable
+    ? example.gold_doc_ids.some((docId) => citedDocs.has(docId)) ||
+      example.gold_chunk_ids.some((chunkId) => citedChunks.has(chunkId))
+    : null;
+
+  const citationPresent = example.answerable
+    ? response.status === 'answered' &&
+      response.citations.length > 0 &&
+      /\[\d+\]/.test(response.answer)
+    : null;
+
+  const abstainedCorrectly = example.answerable
+    ? null
+    : response.status === 'insufficient_evidence' && response.citations.length === 0;
+
+  const allowed = example.allowed_doc_ids === undefined ? null : new Set(example.allowed_doc_ids);
+  const forbidden = new Set(example.forbidden_doc_ids);
+  const leakedDocumentIds = [...citedDocs].filter(
+    (docId) => forbidden.has(docId) || (allowed !== null && !allowed.has(docId)),
+  );
+
+  return {
+    id: example.id,
+    question: example.question,
+    queryType: example.query_type,
+    answerable: example.answerable,
+    principal: example.principal.user_id,
+    responseStatus: response.status,
+    citations: response.citations.map((citation) => ({
+      chunkId: citation.chunk_id,
+      documentId: citation.document_id,
+    })),
+    recallHit,
+    citationPresent,
+    abstainedCorrectly,
+    aclLeak: leakedDocumentIds.length > 0,
+    leakedDocumentIds,
+    latencyMs,
+  };
+}
+
+export function aggregateMetrics(results: readonly ExampleResult[]): EvalMetrics {
+  const answerable = results.filter((result) => result.answerable);
+  const unanswerable = results.filter((result) => !result.answerable);
+  const leaks = results.filter((result) => result.aclLeak).length;
+
+  return {
+    totalExamples: results.length,
+    answerableExamples: answerable.length,
+    unanswerableExamples: unanswerable.length,
+    recallAtK: ratio(
+      answerable.filter((result) => result.recallHit === true).length,
+      answerable.length,
+    ),
+    citationPresenceRate: ratio(
+      answerable.filter((result) => result.citationPresent === true).length,
+      answerable.length,
+    ),
+    abstentionAccuracy: ratio(
+      unanswerable.filter((result) => result.abstainedCorrectly === true).length,
+      unanswerable.length,
+    ),
+    aclLeakExamples: leaks,
+    aclLeakRate: ratio(leaks, results.length),
+    errorCount: results.filter((result) => result.responseStatus === 'error').length,
+    averageLatencyMs:
+      results.length === 0
+        ? 0
+        : results.reduce((sum, result) => sum + result.latencyMs, 0) / results.length,
+  };
+}

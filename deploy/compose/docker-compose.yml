@@ -1,0 +1,177 @@
+name: modular-ai-platform
+
+# Dev-/Referenzstack für H5.1. Alle Zugangsdaten sind lokale Entwicklungs-Defaults
+# und müssen für produktive Deployments durch Secrets ersetzt werden.
+
+x-app-build: &app-build
+  context: ../..
+  dockerfile: deploy/docker/Dockerfile.app
+
+x-app-healthcheck: &app-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-map}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-map}
+      POSTGRES_DB: ${POSTGRES_DB:-map}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-map} -d ${POSTGRES_DB:-map}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # S3-kompatibler Objektspeicher für Dev/Referenz. SeaweedFS ist eine leichtgewichtige
+  # Open-Source-Alternative; produktiv sind S3-kompatible EU-Dienste (Ceph, Cloud-S3) vorgesehen.
+  object-store:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data", "-s3.port=8333"]
+    ports:
+      - "${S3_PORT:-9000}:8333"
+    volumes:
+      - objectdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8333/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  mock-llm:
+    build: *app-build
+    command: ["bun", "run", "apps/mock-llm/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: development
+      MOCK_LLM_PORT: 8090
+      MOCK_EMBEDDING_DIM: 1024
+    ports:
+      - "${MOCK_LLM_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8090/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    environment:
+      LITELLM_MASTER_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      LITELLM_LOG: INFO
+      STORE_MODEL_IN_DB: "False"
+      # LiteLLM ist ein Python-Sidecar; die Produkt-APIs bleiben Bun/TypeScript (ADR-016).
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    ports:
+      - "${AI_GATEWAY_PORT:-4000}:4000"
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  control-api:
+    build: *app-build
+    command: ["bun", "run", "apps/control-api/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: ${NODE_ENV:-development}
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      CONTROL_API_PORT: 8000
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    ports:
+      - "${CONTROL_API_PORT:-8001}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  query-api:
+    build: *app-build
+    command: ["bun", "run", "apps/query-api/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: ${NODE_ENV:-development}
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      QUERY_API_PORT: 8000
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    ports:
+      - "${QUERY_API_PORT:-8002}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  worker:
+    build: *app-build
+    command: ["bun", "run", "apps/worker/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: ${NODE_ENV:-development}
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      WORKER_HEALTH_PORT: 8000
+      WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    ports:
+      - "${WORKER_HEALTH_PORT:-8003}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    depends_on:
+      control-api:
+        condition: service_healthy
+      query-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  pgdata:
+  redisdata:
+  objectdata:
