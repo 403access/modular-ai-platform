@@ -1,8 +1,12 @@
+import { createDocuWareConnector } from '@map/connector-docuware';
+import { createExchangeConnector } from '@map/connector-exchange';
 import { createM365Connector } from '@map/connector-m365';
+import { createNfsConnector } from '@map/connector-nfs';
 import { createS3Connector } from '@map/connector-s3';
 import { ConnectorRegistry } from '@map/connector-sdk';
 import { createSmbConnector } from '@map/connector-smb';
 import { createWebConnector } from '@map/connector-web';
+import { createWebDavConnector } from '@map/connector-webdav';
 import { appVersion, createLogger, envPort, envString } from '@map/core';
 import {
   claimNextJob,
@@ -31,11 +35,18 @@ const redisUrl = envString('REDIS_URL', 'redis://localhost:6379');
 const embeddingCacheTtlSeconds = envPort('EMBEDDING_CACHE_TTL_SECONDS', 604800);
 const logger = createLogger('worker');
 
+const edition = envString('MAP_EDITION', 'community') === 'enterprise' ? 'enterprise' : 'community';
 const registry = new ConnectorRegistry();
 registry.register(createSmbConnector());
 registry.register(createWebConnector());
 registry.register(createS3Connector());
 registry.register(createM365Connector());
+registry.register(createWebDavConnector());
+registry.register(createNfsConnector());
+if (edition === 'enterprise') {
+  registry.register(createDocuWareConnector());
+  registry.register(createExchangeConnector());
+}
 
 const { db, close } = createDb();
 const gateway = createGatewayClient({

@@ -171,6 +171,7 @@ export async function processJob(
         mimeType: fetched.mimeType,
         sourceModifiedAt: fetched.sourceModifiedAt,
         content: fetched.content,
+        ...(fetched.metadata === undefined ? {} : { metadata: fetched.metadata }),
       },
       {
         embedder: deps.embedder,

@@ -131,6 +131,9 @@ services:
       HOST: 0.0.0.0
       NODE_ENV: ${NODE_ENV:-development}
       MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      MAP_EDITION: ${MAP_EDITION:-enterprise}
+      DOCUWARE_USER: ${DOCUWARE_USER:-demo}
+      DOCUWARE_PASSWORD: ${DOCUWARE_PASSWORD:-demo}
       CONTROL_API_PORT: 8000
       DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
     ports:
@@ -181,6 +184,9 @@ services:
       HOST: 0.0.0.0
       NODE_ENV: ${NODE_ENV:-development}
       MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      MAP_EDITION: ${MAP_EDITION:-enterprise}
+      DOCUWARE_USER: ${DOCUWARE_USER:-demo}
+      DOCUWARE_PASSWORD: ${DOCUWARE_PASSWORD:-demo}
       WORKER_HEALTH_PORT: 8000
       WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
       WORKER_POLL_MS: ${WORKER_POLL_MS:-250}
@@ -222,6 +228,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  # Deterministischer Mock für Enterprise-Konnektoren (DocuWare REST + WebDAV) in Dev/E2E.
+  mock-enterprise:
+    profiles: ["minimal", "core", "local-ai"]
+    build: *app-build
+    command: ["bun", "run", "apps/mock-enterprise/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: development
+      MOCK_ENTERPRISE_PORT: 8091
+    ports:
+      - "${MOCK_ENTERPRISE_PORT:-8091}:8091"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8091/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
 
   # ---- H5.5: Lokale KI-Option (Profil local-ai, GPU/CPU-Ressourcen siehe Betriebsdoku) ----
   vllm:
