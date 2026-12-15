@@ -133,6 +133,45 @@ klare Lizenz-/Preisbedingungen (H8.3). Risiko: Partner verkaufen zu früh zu kom
 Zertifizierung und klare Projekt-Scope-Guides; Konflikt Direktvertrieb vs. Partner →
 Regeln für Deal-Registrierung und Bestandskundenschutz.
 
+## H8.3 – Preis-, Lizenz- & Angebotsmodell
+
+**Ziel:** Ein transparentes, werthaltiges und für den DACH-Mittelstand tragfähiges Preismodell
+entwickeln – inklusive Lizenzierung für Self-Hosting/Air-Gapped, Rabattpolitik und
+Angebotsvorlagen.
+
+**Umfang:**
+
+- **Preisprinzipien:** Wertorientierung, Transparenz, keine Bestrafung von Nutzung (keine
+  Pro-Query-Preise), Planbarkeit für Kunden, faire Partnerökonomie, Trennung von Lizenz und
+  Dienstleistung.
+- **Value Metric:** Produktionsinstanz/Workspace + Nutzerstufe + Dokumentvolumen; Add-ons für
+  Enterprise-Konnektoren (DocuWare, DATEV, SAP), Premium-Support, Schulung.
+- **Preisliste (Hypothesen):** Enterprise-Stufen (z. B. Core/Professional/Enterprise),
+  Connector-Pakete, Partner-/OEM-Lizenzen, Support-SLAs, Dienstleistungspakete (Discovery,
+  Pilot, Implementierung, Betriebsübergabe).
+- **Rabatt- und Angebotspolitik:** Staffelrabatte, Mehrjahresverträge, Pilot-Konditionen
+  (z. B. 50 % für 3 Monate), Partnerrabatte, Rabattgrenzen und Genehmigungswege.
+- **Lizenzierung:** Signierte Offline-Lizenzdateien, Grace-Periode, Nutzungsmetriken ohne
+  Telemetriezwang (Ehrlichkeitsprinzip + Auditrecht), Upgrade/Downgrade, Kündigung.
+- **Validierung:** 5–8 Preisinterviews mit ICP-1/2-Kunden und 2–3 Partnern, Van-Westendorp-
+  /Conjoint-orientierte Fragen, Wettbewerbsanker, Pilotangebote und Win/Loss-Analyse.
+- **Angebotsvorlagen:** SOW, Lizenzvertrag (Enterprise), AVV-Bezug, Support-SLA, Pilotvertrag.
+
+**Lieferobjekt:** [Preis-, Lizenz- & Angebotsmodell](../go-to-market/03-preismodell.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Preismodell und Value Metric sind konsistent mit H3.4 und dem Partnerprogramm (H8.2).
+- [x] Preisblätter, Add-ons und Beispielrechnungen für drei Kundenszenarien liegen vor.
+- [x] Rabatt-/Angebotspolitik und Lizenzmechanik (inkl. Offline) sind beschrieben.
+- [x] Validierungsplan mit 5–8 Interviews und messbaren Entscheidungskriterien ist definiert.
+- [x] Alle Preise sind als Hypothesen gekennzeichnet.
+
+**Abhängigkeiten/Risiken:** Preise hängen von Supportkosten, Wettbewerbsniveau und
+Zahlungsbereitschaft ab (H2.1, H8.3-Interviews). Risiko: Zu niedrige Preise gefährden die
+Finanzierung, zu hohe Preise blockieren Piloten → Staffelung, Pilotrabatt, Wertnachweis über
+Evaluations- und Zeitersparnis-Business-Case.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
