@@ -14,9 +14,10 @@ europäischen Raum. Die Plattform verbindet Enterprise-Konnektoren, eine modular
 Indexierungspipeline, ein zentrales KI-Gateway mit Datenschutz- und Governance-Funktionen sowie
 reproduzierbares Self-Hosting zu einem durchgängigen Baukasten.
 
-> **Stand:** Dezember 2026 · Planungs- und Dokumentationsstand. Dieses Repository beschreibt
-> Zielbild, Architektur und Umsetzungsroadmap; es enthält keine Förderzusage, kein getestetes
-> Produkt und keine geprüften Benchmark-Ergebnisse.
+> **Stand:** Dezember 2026 · Dokumentationsstand und H5.1-Engineering-Baseline (Bun-/TypeScript-
+> Monorepo, Hono-APIs, Compose-Dev-Stack, E0-Eval-Harness). Die Query-Pipeline (H5.2–H5.4) ist noch
+> nicht implementiert; es gibt keine Förderzusage, kein produktionsreifes Produkt und keine
+> geprüften Benchmark-Ergebnisse.
 
 ## Kurzfassung
 

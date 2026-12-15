@@ -30,7 +30,7 @@ Security-Go-Live-Checkliste.
 | --- | --- |
 | **PostgreSQL** | Starke Passwörter/Scram, TLS erzwingen (Enterprise), `pg_hba` restriktiv, RLS aktiv, keine Superuser-Verbindung aus Diensten, Least-Privilege-Rollen je Dienst, `statement_timeout`, Logging von DDL/Fehlern ohne Secrets, Backups verschlüsselt |
 | **Redis** | Passwort/TLS (Enterprise), kein öffentliches Binding, `rename-command` für gefährliche Befehle wo möglich, getrennte logische DBs/Namespaces pro Mandant, TTL-Pflicht für PII-Mappings |
-| **S3/MinIO** | Private Buckets, Block Public Access, TLS, Least-Privilege-Zugriffsschlüssel, Versionierung/Replikation, Lebenszyklusregeln, serverseitige Verschlüsselung |
+| **S3-kompatibler Speicher (SeaweedFS/Ceph/MinIO)** | Private Buckets, Block Public Access, TLS, Least-Privilege-Zugriffsschlüssel, Versionierung/Replikation, Lebenszyklusregeln, serverseitige Verschlüsselung; Dev-Stack ohne Auth nur lokal |
 | **Qdrant/OpenSearch** | Interne Netze, Authentifizierung/TLS (OpenSearch Security), Least-Privilege-Benutzer, keine öffentlichen Ports, Snapshots verschlüsselt |
 | **Observability** | Keine Inhalte in Logs/Traces, Redaktionsregeln im Collector, Zugriff auf Grafana/Loki/Prometheus nur intern/SSO, Retention begrenzt |
 
@@ -64,7 +64,7 @@ Security-Go-Live-Checkliste.
 
 | Kontrolle | Umsetzung | Nachweis |
 | --- | --- | --- |
-| **Abhängigkeits-Pinning** | Lockfiles mit Hashes (Python `uv.lock`/`requirements.txt --hash`, npm `package-lock.json`), Base-Images per Digest | CI-Check, Review |
+| **Abhängigkeits-Pinning** | `bun.lock` mit festen Versionen, Python-Sidecars mit gepinnten Images/Lockfiles, Base-Images per Digest | CI-Check, Review |
 | **SBOM** | CycloneDX/SPDX je Release für alle Images und das Gesamt-Bundle | SBOM-Artefakt im Release |
 | **Signierung** | Container-Images und Offline-Bundles mit cosign/Sigstore signiert; Verifikation im Deployment | Signaturprüfung, Admission-Policy |
 | **Scans** | Secret-Scan (gitleaks), SAST (Semgrep/Bandit), Dependency-Scan (pip-audit/Trivy/osv-scanner), Container-Scan (Trivy/Grype), IaC-Scan (Checkov) | CI-Reports, Gate bei kritisch/hoch |

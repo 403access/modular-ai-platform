@@ -3,7 +3,7 @@ title: Architekturentscheidungen (ADRs)
 sidebar_label: Architekturentscheidungen (ADRs)
 sidebar_position: 10
 slug: /technische-architektur/architekturentscheidungen
-description: ADR-001 bis ADR-015 – zentrale Architekturentscheidungen der Modular AI Platform mit Kontext, Alternativen und Konsequenzen.
+description: ADR-001 bis ADR-016 – zentrale Architekturentscheidungen der Modular AI Platform mit Kontext, Alternativen und Konsequenzen.
 ---
 
 # Architekturentscheidungen (ADRs)
@@ -18,7 +18,7 @@ das alte ausdrücklich ersetzt.
 | ADR | Titel | Status | Bereich |
 | --- | --- | --- | --- |
 | [ADR-001](#adr-001) | Modularer Monolith mit asynchronen Workern | Akzeptiert | Gesamtarchitektur |
-| [ADR-002](#adr-002) | Python/FastAPI als Backend- und Connector-Stack | Akzeptiert | Backend |
+| [ADR-002](#adr-002) | Python/FastAPI als Backend- und Connector-Stack | Ersetzt durch ADR-016 | Backend |
 | [ADR-003](#adr-003) | Deklarative YAML-Pipeline-Spezifikationen als Source of Truth | Akzeptiert | Pipeline |
 | [ADR-004](#adr-004) | PostgreSQL als System of Record | Akzeptiert | Datenhaltung |
 | [ADR-005](#adr-005) | Multi-Target-Index mit pgvector-Baseline, Qdrant/OpenSearch als Enterprise-Profil | Akzeptiert | Indexierung |
@@ -32,6 +32,7 @@ das alte ausdrücklich ersetzt.
 | [ADR-013](#adr-013) | OpenTelemetry als einheitlicher Telemetrie-Standard | Akzeptiert | Observability |
 | [ADR-014](#adr-014) | Apache-2.0 für den offenen Kern, kommerzielle Enterprise-Module, keine AGPL im Kern | Vorgeschlagen (Rechtsprüfung ausstehend) | Lizenzierung |
 | [ADR-015](#adr-015) | Docling als primärer Parser-Adapter mit austauschbarer Parser-Schnittstelle | Akzeptiert | Ingestion |
+| [ADR-016](#adr-016) | Bun-/TypeScript-Monorepo als Produkt-Stack (Hono, Drizzle, React, shadcn/ui, TanStack Query, Zustand) | Akzeptiert (ersetzt ADR-002) | Gesamtstack |
 
 ---
 
@@ -44,8 +45,9 @@ das alte ausdrücklich ersetzt.
   sollen Control Plane, Query-Pfad und Ingestion unabhängig skalieren können. Ein früher
   Microservice-Zoo würde Betriebsaufwand, Netzwerkkomplexität und Fehlerquellen erhöhen.
 - **Entscheidung:** Control API, Query API und Worker sind eigenständige Prozesse/Container,
-  teilen sich aber eine Python-Codebasis (Monorepo) und ein Datenbankschema. Synchrone Pfade
-  laufen in FastAPI-Diensten, alle langlaufenden Aufgaben in asynchronen Workern.
+  teilen sich aber eine TypeScript-Codebasis (Bun-Monorepo, ADR-016) und ein Datenbankschema.
+  Synchrone Pfade laufen in Hono-Diensten auf Bun, alle langlaufenden Aufgaben in asynchronen
+  Workern.
 - **Alternativen:**
   - *Fein granularer Microservices:* bessere unabhängige Skalierung, aber hoher Betriebs- und
     Transaktionsaufwand für ein kleines Team.
@@ -61,7 +63,9 @@ das alte ausdrücklich ersetzt.
 
 ### Python/FastAPI als Backend- und Connector-Stack
 
-- **Status:** Akzeptiert
+- **Status:** Ersetzt durch [ADR-016](#adr-016) (Bun-/TypeScript-Monorepo). Die ursprüngliche
+  Entscheidung bleibt zur Historie erhalten; Python bleibt ausschließlich für spezialisierte
+  KI-Sidecars (LiteLLM, Presidio, Docling/Tika/Tesseract) im Einsatz.
 - **Kontext:** Die Kernarbeit umfasst Parsing, NLP, Embeddings, Presidio, LiteLLM und
   Datenbankzugriffe. Das Team ist klein; eine zweite Sprache für Kerndienste erhöht Komplexität.
 - **Entscheidung:** Backend, Worker und Connector-SDK werden in Python 3.12 mit FastAPI,
@@ -118,7 +122,7 @@ das alte ausdrücklich ersetzt.
     Integritätsgarantien und weniger standardisierte Betriebswerkzeuge.
 - **Konsequenzen:**
   - (+) Eine Datenbank für Transaktionen, Backups, Point-in-Time-Recovery und RLS.
-  - (+) SQLAlchemy/Alembic-Ökosystem, vertraute Betriebsprozesse bei Kunden.
+  - (+) Drizzle-ORM/`drizzle-kit`-Migrationen (ADR-016), vertraute Betriebsprozesse bei Kunden.
   - (−) Sehr große Vektor-/Volltextlasten erfordern Qdrant/OpenSearch (ADR-005).
   - (−) Audit-Volumen und Job-Tabellen benötigen Partitionierung/Retention-Konzepte.
 
@@ -363,6 +367,54 @@ das alte ausdrücklich ersetzt.
   - (+) Austauschbarkeit und kontrollierte Evaluation verschiedener Parser.
   - (−) Zusätzliche Container-Ressourcen (CPU/RAM) für Parsing und OCR.
   - (−) Parser-Versionen müssen gepinnt und in der Evaluation berücksichtigt werden.
+  - (−) Docling/Tika/Tesseract bleiben Python-Sidecars/CLIs hinter einem JSON-Vertrag
+    (ADR-016); der TypeScript-Worker orchestriert sie nur.
+
+## ADR-016
+
+### Bun-/TypeScript-Monorepo als Produkt-Stack (Hono, Drizzle, React, shadcn/ui, TanStack Query, Zustand)
+
+- **Status:** Akzeptiert (ersetzt ADR-002)
+- **Kontext:** Der H5.1-Start soll mit einer einheitlichen, typsicheren und schnell
+  iterierbaren Toolchain erfolgen. Produkt-, Vertrags- und UI-Code sollen sich Typen teilen
+  (API-Verträge, ACL-/Zitatlogik, Pipeline-Specs). Gleichzeitig bleibt das stärkste Ökosystem
+  für Parsing (Docling/Tika/Tesseract), PII-Erkennung (Presidio) und LiteLLM im Python-Umfeld.
+  Eine erzwungene Neuimplementierung dieser Sidecars in TypeScript wäre teuer und riskant.
+- **Entscheidung:**
+  - **Runtime & Workspaces:** Bun 1.4 mit Bun Workspaces, Turborepo als Task-Runner, Biome als
+    Linter/Formatter. Alle Produkt-Apps und Packages sind TypeScript (strict) in einem Monorepo
+    mit getrennten Verzeichnissen für Apps, Core, Domain, API, API-Client, UI, DB, Pipeline,
+    Connector-SDK, Index-Adapter, Gateway-Client und Eval-Harness.
+  - **Backend:** Hono auf Bun für Control API, Query API, Worker-Health und Mock-LLM;
+    Zod für alle API-/Spec-Verträge; PostgreSQL 16 + pgvector als System of Record; Drizzle ORM
+    und `drizzle-kit` für Schema und Migrationen.
+  - **Frontend:** React 19, Vite, Tailwind CSS v4, shadcn/ui-Komponenten im Package `@map/ui`,
+    TanStack Query für Server-State und Cache, Zustand für reinen Client-/UI-State.
+  - **Python-Grenze:** LiteLLM, Presidio und Parser (Docling/Tika/Tesseract) bleiben als
+    separate Sidecars/CLIs hinter klar definierten HTTP-/JSON-Verträgen. Sie werden nie aus
+    dem TypeScript-Kern importiert oder in ihn hineinkopiert.
+  - **Dev-/Referenzbetrieb:** Docker Compose mit PostgreSQL/pgvector, Redis, S3-kompatiblem
+    SeaweedFS, LiteLLM, deterministischem Mock-LLM, Bun-APIs/Worker und Nginx-Web-Container.
+- **Alternativen:**
+  - *Python/FastAPI-Kern + TypeScript-Frontend (ADR-002):* starke ML-Nähe, aber zwei
+    Kern-Toolchains, doppelte Typdefinitionen und langsamere Iteration über API/UI-Grenzen.
+  - *Alles in Python inklusive UI-naher Logik:* einfacher Stack, aber schwächere
+    Typsicherheit im Frontend und keine gemeinsame API-/Domain-Bibliothek.
+  - *Node.js/npm statt Bun:* breiter etabliert, aber langsamer Install/Run, kein integrierter
+    Test-Runner/Bundler und mehr Tooling-Konfiguration.
+- **Konsequenzen:**
+  - (+) Eine Sprache und ein Typsystem von der Datenbank-/API-Vertragsdefinition bis zur UI;
+    Zod-Schemas werden von API, Client und Eval-Harness geteilt.
+  - (+) Sehr schnelle lokale Entwicklungszyklen (Bun-Install/Run, Vite, Biome) und ein
+    einheitliches Test-/Build-Modell über Turborepo.
+  - (+) shadcn/ui-Komponenten sind quelloffen im Monorepo anpassbar; TanStack Query und
+    Zustand trennen Server- und Client-State sauber.
+  - (−) Zwei Runtimes (Bun/TypeScript im Kern, Python in Sidecars) müssen im Betrieb und in
+    CI gepflegt werden; Sidecar-Verträge benötigen Contract-Tests.
+  - (−) Schwere Dokument-Parser/OCR bleiben außerhalb des Kernprozesses; die
+    Ressourcenplanung für Parser-Container bleibt bestehen (ADR-015).
+  - (−) Das Team muss Bun-spezifische Betriebsdetails (isolierter Linker, Image-Basis,
+    `trustedDependencies`) beherrschen; dokumentiert in README/CI.
 
 ## Verwandte Dokumente
 

@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 | **Phase** | 1 – MVP |
 | **Zeitfenster** | Wochen 5–20 (16 Wochen) |
 | **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
-| **Status** | Abgeschlossen (Dokumentations-PR H5) |
+| **Status** | In Umsetzung (H5.1 umgesetzt, H5.2–H5.5 geplant) |
 | **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
 
 ## Ziel
@@ -51,11 +51,11 @@ respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose 
 
 | ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
 | --- | --- | --- | --- | --- | --- |
-| **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen |
-| **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen |
-| **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Abgeschlossen |
-| **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Abgeschlossen |
-| **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Abgeschlossen |
+| **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen (Code-Baseline) |
+| **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Geplant |
+| **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Geplant |
+| **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Geplant |
+| **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Geplant |
 
 **Gesamtaufwand (Richtwert):** ca. 60 Personentage Entwicklung + 10 PT Dokumentation/Abnahme.
 Bei einem Kernteam von 2–3 Entwickler:innen entspricht das dem 16-Wochen-Fenster.
@@ -65,57 +65,89 @@ Bei einem Kernteam von 2–3 Entwickler:innen entspricht das dem 16-Wochen-Fenst
 **Ziel:** Ein belastbares Entwicklungsfundament schaffen, auf dem alle weiteren MVP-Sub-Tasks
 ohne Reibungsverluste aufbauen können.
 
-**Umfang:**
+**Umfang (umgesetzt im H5.1-Code-PR auf Basis von ADR-016):**
 
-- **Monorepo-Struktur** (Vorschlag):
+- **Monorepo-Struktur:**
   ```text
   apps/
-    control-api/        FastAPI Control Plane
-    query-api/          FastAPI Query Plane
-    worker/             Ingestion-/Eval-/Maintenance-Worker
-    studio/             React/TypeScript SPA
+    web/                React 19 + Vite + shadcn/ui + TanStack Query + Zustand (Studio)
+    control-api/        Hono-Control-Plane (Health, Readiness, System-Info, Fähigkeiten)
+    query-api/          Hono-Query-Plane (Health, Vertragsprüfung; 501 bis H5.4)
+    worker/             Bun-Worker (Health/Heartbeat; Queue-Consumer folgt in H5.3)
+    mock-llm/           Deterministischer OpenAI-kompatibler Mock (Chat, Embeddings, Rerank)
   packages/
-    core/               Domänenmodelle, Config, Policy, Fehler
-    connector-sdk/      Connector-Protokoll, Contract-Test-Kit
-    pipeline/           Spec-Schema, Knoten-Registry, Runner
-    index-adapters/     pgvector/FTS, Qdrant, OpenSearch
-    gateway-client/     Typisierter LiteLLM-Client
-    eval-harness/       Goldset-Loader, Metriken, Reports
+    core/               Result, AppError/Problem Details, IDs, Config, Logger
+    domain/             ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung
+    api/                Zod-Verträge (Query, System, Problem Details, SSE-Events)
+    api-client/         Typisierter Fetch-Client + TanStack-Query-Hooks
+    ui/                 shadcn/ui-Komponenten (Button, Badge, Card, Alert, Separator, …)
+    db/                 Drizzle-Schema, PostgreSQL/pgvector-Migrationen, Readiness-Check
+    pipeline/           Knoten-Registry, Pipeline-Plan-Kompilierung (Basis H5.3)
+    connector-sdk/      Connector-Protokoll, Change-Events, ACL-Snapshots, Registry
+    index-adapters/     IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter
+    gateway-client/     Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM
+    eval-harness/       E0-Eval-CLI, G0/G4-Datasets, Metriken, Reports, ACL-Gate
   deploy/
-    compose/            Referenz-Compose + .env.example
-    helm/               Helm-Chart (Start in H5.5/H7)
-  docs/                 Docusaurus (dieses Repository)
+    compose/            Referenz-Compose + LiteLLM-Dev-Konfiguration (.env.example im Repo-Root)
+    docker/             Gemeinsames Bun-Runtime-Image
+    nginx/              Reverse Proxy für die Web-App
+  scripts/              Secret-Scan, Lizenz-Gate, DCO-Check
+  docs/                 Docusaurus-Dokumentation (dieses Repository)
   ```
-- **Werkzeuge:** Python 3.12 mit `uv` (oder pip-tools) und `ruff`/`mypy`/`pytest`; Frontend mit
-  Vite, ESLint, Vitest; `pre-commit`-Hooks.
+- **Werkzeuge/Stack:** Bun 1.4 mit Bun Workspaces, TypeScript strict, Turborepo, Biome;
+  Hono, Zod, Drizzle ORM/`drizzle-kit`, PostgreSQL 16 + pgvector; React 19, Vite, Tailwind CSS v4,
+  shadcn/ui, TanStack Query, Zustand; Python ausschließlich als Sidecars (LiteLLM, Presidio,
+  Parser).
+- **Baseline-Inhalt:** lauffähige Hono-APIs mit `/healthz`, `/readyz`, System-Info und
+  validierten Query-/Feedback-Verträgen (bewusst `501 Problem Details` bis H5.4);
+  Worker-Health/Heartbeat; deterministischer Mock-LLM; LiteLLM-Gateway mit den Dev-Routen
+  `mock-chat` und `mock-embed`; Drizzle-Migration für `tenants` + pgvector-Extension;
+  vollständiger Web-Studio-Shell mit Control-/Query-Status, Fähigkeitslandkarte, Architektur-
+  und Roadmap-Ansicht.
+- **Dev-/Referenz-Deployment:** Docker Compose mit PostgreSQL/pgvector, Redis, S3-kompatiblem
+  SeaweedFS, Mock-LLM, LiteLLM, Control-/Query-API, Worker und Nginx-Web-Container;
+  `make up` startet den Stack, `bun run dev:infra` + `bun run dev` startet die Infrastruktur in
+  Docker und die Bun-Apps mit Hot Reload auf dem Host.
 - **CI-Gates (GitHub Actions):**
-  - Lint, Typecheck, Unit- und Integrationstests (mit PostgreSQL/pgvector-Service),
-  - OpenAPI-Schema-Validierung, Migrationscheck (Alembic upgrade/downgrade),
-  - Secret-Scan, Dependency-/Container-Scan, Lizenz-Gate (AGPL im Kern verboten),
-  - Docusaurus-Build (bestehender Workflow),
-  - Eval-Smoke (G0/G4-Minimalkorpus) als Pflichtjob.
-- **Test-Baseline:** Unit-Tests für Kernlogik, Integrationstests gegen echte Container
-  (Testcontainers), Contract-Test-Kit für Konnektoren, ACL-Testgerüst.
-- **Lokale Entwicklung:** `make dev`/`docker compose -f deploy/compose/docker-compose.dev.yml up`
-  startet Postgres/pgvector, Redis, MinIO, LiteLLM (Mock/Testmodell), Control-/Query-API, Worker.
-- **Eval-Runner E0:** CLI (`map-eval run --suite g0-smoke`), JSONL-Loader, minimale Metriken
-  (Recall@k, Citation Presence, ACL-Leak), JSON/Markdown-Report.
-- **Lizenz/Beitrag:** Apache-2.0-Lizenzdatei, SPDX-Header, `CONTRIBUTING.md`, DCO-Check im CI,
-  `SECURITY.md`.
+  - Biome (Lint/Format), TypeScript-Typecheck über alle Workspaces + Skripte, `bun test`,
+    Build der Bun-Services und der Vite-Web-App,
+  - PostgreSQL/pgvector-Service: Migration, Schema-Verifikation inkl. CRUD, Reset und erneute
+    Verifikation,
+  - Eval-Smoke (`g0-smoke` muss bestehen) und Leaky-Fixture (`g4-acl-smoke` muss am ACL-Gate
+    scheitern),
+  - Secret-Scan, Lizenz-Gate, DCO-Check für PR-Commits, Docker-Compose-Validierung,
+    Upload der Eval-Reports,
+  - Docusaurus-Typecheck und -Build im separaten Documentation-Workflow.
+- **Test-Baseline:** Unit-/Contract-Tests für Core, Domain (ACL, Zitate, Pipeline-Specs), API,
+  API-Client, DB-Schema, Pipeline, Connector-Registry, Index-Adapter, Gateway-Client,
+  Mock-LLM, Worker und Eval-Harness; `bun test` über alle Workspaces.
+- **Eval-Runner E0:** CLI (`bun run packages/eval-harness/src/cli.ts run --suite g0-smoke` bzw.
+  `bun run eval:smoke`), JSONL-Loader mit Zod-Validierung, G0-Smoke- und G4-ACL-Datasets,
+  Metriken (Recall@k, Citation Presence, Abstention, ACL-Leak-Rate), JSON-/Markdown-Report,
+  Fail-Closed-Gate.
+- **Lizenz/Beitrag:** Apache-2.0 (`LICENSE`), `CONTRIBUTING.md`, `SECURITY.md`,
+  `CODE_OF_CONDUCT.md`, DCO-Check (`git commit -s`).
 
-**Lieferobjekte:** Repo-Gerüst, CI-Workflows, Dev-Compose, `packages/eval-harness` (E0),
-`CONTRIBUTING.md`, `SECURITY.md`, Lizenzdatei.
+**Lieferobjekte:** Monorepo mit 5 Apps und 11 Packages, `deploy/compose` + Nginx/App-Images,
+`.github/workflows/ci.yml`, `packages/eval-harness` (E0) inkl. Datasets, Security-/Lizenz-/
+DCO-Skripte, Projekt- und Beitragsdokumente.
 
 **Akzeptanzkriterien:**
 
-- [ ] Frischer Clone startet die Dev-Umgebung mit einem Befehl; Healthchecks aller Dienste grün.
-- [ ] CI blockiert Merges bei Lint-/Test-/Lizenz-/Secret-Fehlern.
-- [ ] Eval-Smoke-Lauf erzeugt Report und schlägt bei simuliertem ACL-Leak fehl.
-- [ ] Alembic-Migrationen laufen vorwärts und rückwärts.
+- [x] Frischer Clone startet den vollständigen Stack mit `make up`; alle Healthchecks sind grün
+      (Control-/Query-API, Worker, Web, Postgres, Redis, Objektspeicher, Mock-LLM, LiteLLM).
+- [x] CI blockiert Merges bei Lint-/Format-/Typecheck-/Test-/Lizenz-/Secret-/DCO-Fehlern.
+- [x] Eval-Smoke-Lauf erzeugt Report und schlägt bei simuliertem ACL-Leak fehl
+      (`bun run eval:leaky` endet mit Exit-Code 1).
+- [x] Drizzle-Migration wendet `tenants` + pgvector an; `db:verify` und `db:reset` laufen
+      erfolgreich (Reset/Neuaufbau statt Down-Migration; expand/contract-Strategie für Releases).
+- [x] Web-Studio baut und zeigt Live-Status aus Control- und Query-API über TanStack Query.
 
-**Abhängigkeiten/Risiken:** ADR-011 (PostgreSQL-Queue) und ADR-002 (Python-Stack) werden hier
-erstmals praktisch validiert. Risiko: Zu viele CI-Gates verlangsamen die frühe Iteration →
-Pflicht-Gates schlank halten (< 10 min), erweiterte Scans nächtlich.
+**Abhängigkeiten/Risiken:** ADR-016 (Bun-/TypeScript-Monorepo) ersetzt ADR-002 und wird hier
+erstmals praktisch validiert; ADR-011 (PostgreSQL-Queue) folgt in H5.3. Risiko: Zwei Runtimes
+(Bun-Kern, Python-Sidecars) erhöhen die Betriebsfläche → Sidecar-Verträge werden ab H5.3/H5.4
+mit Contract-Tests abgesichert; CI-Gates bleiben schlank (< 10 min) und erweiterte Scans
+(Container/SBOM) folgen in H7.4.
 
 ## H5.2 – Connector-SDK & Baseline-Konnektoren
 
@@ -148,7 +180,7 @@ sodass weitere Konnektoren in H6 ohne Eingriff in Kernmodule ergänzt werden kö
    `acl_status=partial` für nicht auswertbare Freigaben.
 6. **Sync-API und Reports:** `POST /sources/{id}/test`, `POST /sources/{id}/sync`,
    `GET /sync-runs/{id}` mit Zählern, Fehlerklassen, ACL-Abdeckung.
-7. **Contract-Tests:** Test-Container/Test-Server (Samba, MinIO, lokaler HTTP-Server, Graph-Mock)
+7. **Contract-Tests:** Test-Container/Test-Server (Samba, S3-kompatibler Speicher wie SeaweedFS, lokaler HTTP-Server, Graph-Mock)
    für Voll-Sync, Delta, Löschung, ACL, Fehlerfälle, Idempotenz.
 
 **Lieferobjekte:** `packages/connector-sdk`, `connectors/smb`, `connectors/web`,
@@ -178,7 +210,7 @@ Pipeline (Parsing → Anreicherung → Chunking → Embedding → Indexierung) f
 1. **Durable Job-Queue (ADR-011):** PostgreSQL-Tabellen `job` und `outbox_event`; Worker-Loop
    mit `FOR UPDATE SKIP LOCKED`, Heartbeats, Sichtbarkeits-Timeout, Retry/Backoff, Dead-Letter,
    Dedupe-Keys; Queue-Pools `ingest`, `evaluation`, `maintenance`.
-2. **Pipeline-Spec & Validierung:** JSON-Schema für `map/v1`, Pydantic-Modelle, Validierungsstufen
+2. **Pipeline-Spec & Validierung:** JSON-Schema für `map/v1`, Zod-Modelle, Validierungsstufen
    (Schema, Semantik, Kompatibilität, Policy), Versionierung/Veröffentlichung als Grundlage für
    H5.5.
 3. **Knoten:**
@@ -279,7 +311,7 @@ formal abnehmen (Gate G1) – inklusive Release `v0.1.0`.
 
 **Umfang:**
 
-1. **Admin-Studio (Minimum, React/TypeScript):**
+1. **Admin-Studio (Minimum, React/TypeScript, shadcn/ui, TanStack Query, Zustand):**
    - Login über OIDC, Workspace-Übersicht mit Status/Warnungen.
    - Quellen-Assistent: Konnektor wählen, Konfiguration, Verbindungstest, Sync starten,
      Fortschritt/Fehler/ACL-Abdeckung sehen.

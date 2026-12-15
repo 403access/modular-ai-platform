@@ -94,7 +94,7 @@ erDiagram
 | **Versionierung** | Pfadversion `/api/v1`; Breaking Changes nur in `/api/v2` mit Übergangsphase; additive Felder erlaubt |
 | **Rate-Limits** | Header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; 429 mit `Retry-After` |
 | **Tracing** | `traceparent` (W3C) akzeptiert/erzeugt; `X-Request-ID` und `trace_id` in Antworten/Fehlern |
-| **Doku** | OpenAPI 3.1 aus FastAPI generiert; veröffentlicht unter `/api/docs` (nur intern/Studio) |
+| **Doku** | OpenAPI 3.1 aus den Hono-Routen und Zod-Verträgen (`@map/api`) generiert; veröffentlicht unter `/api/docs` (nur intern/Studio) |
 
 ### 2.2 Fehlercodes (Auszug)
 
@@ -278,11 +278,12 @@ data: {"id":"qry_...","status":"answered","usage":{...},"trace_id":"..."}
 
 ## 6. SDK, CLI und OpenAPI
 
-- **OpenAPI 3.1:** automatisch aus FastAPI generiert; Vertragsänderungen werden im CI gegen
-  gespeicherte Snapshots geprüft (Breaking-Change-Erkennung).
+- **OpenAPI 3.1:** aus den Hono-Routen und Zod-Verträgen generiert; Vertragsänderungen werden
+  im CI gegen gespeicherte Snapshots geprüft (Breaking-Change-Erkennung).
+- **TypeScript-SDK (`@map/api-client`, H5.1-Basis):** typisierter Fetch-Client mit
+  TanStack-Query-Hooks; Streaming-/Polling-Wrapper folgen mit H5.4.
 - **Python-SDK (geplant):** generierter Client plus Hand-Wrapper für Query-Streaming,
   Polling von Sync-/Eval-Runs und Idempotenz.
-- **TypeScript-SDK (geplant):** für Studio/Partnerintegrationen.
 - **CLI (`mapctl`, geplant):** Login, Quellen/Pipelines als YAML anwenden (`mapctl apply -f`),
   Sync/Status, Evaluation starten, Audit exportieren – GitOps-freundlich.
 

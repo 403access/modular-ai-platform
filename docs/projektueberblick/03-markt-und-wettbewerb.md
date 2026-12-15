@@ -144,7 +144,7 @@ Für die nicht self-hostbaren Schichten kommen etablierte Open-Source-Komponente
 | RAG-Orchestrierung | Haystack, LlamaIndex | Referenz für Knoten- und Pipeline-Abstraktionen; eigene Runtime bleibt schlank und deklarativ. |
 | AI-Gateway & PII | LiteLLM, Microsoft Presidio | Pflichtbausteine der Governance-Schicht. |
 | Laufzeitmodelle | vLLM, Ollama, EU-gehostete Modell-APIs (z. B. Gemini über Vertex AI in EU-Regionen) | Lokale und externe Modellrouten hinter einer OpenAI-kompatiblen Schnittstelle. |
-| Objektspeicher | S3-kompatibel (MinIO, Ceph) | Rohdokumente, normalisierte Artefakte, Backups. |
+| Objektspeicher | S3-kompatibel (SeaweedFS, Ceph, EU-Cloud-S3) | Rohdokumente, normalisierte Artefakte, Backups. |
 
 ## Strategische Positionierung und Burggraben
 

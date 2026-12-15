@@ -28,7 +28,15 @@ wie Änderungen nachvollziehbar über Git und Pull Requests integriert werden.
 
 ## 2. Repository-Struktur
 
+Seit H5.1 ist das Repository ein Bun-/TypeScript-Monorepo (ADR-016); die Doku bleibt unter
+`docs/` und wird gemeinsam mit dem Code versioniert.
+
 ```text
+apps/                               Produktanwendungen (web, control-api, query-api, worker, mock-llm)
+packages/                           Interne Workspaces (core, domain, api, api-client, ui, db, pipeline,
+                                    connector-sdk, index-adapters, gateway-client, eval-harness)
+deploy/                             Compose-, Docker- und Nginx-Referenzen
+scripts/                            Secret-Scan, Lizenz-Gate, DCO-Check
 docs/
   intro.md                          Projektübersicht (Slug /)
   projektueberblick/                Problem, Zielkunden, Markt, Förderung, Risiken, Glossar
@@ -39,10 +47,13 @@ docs/
   betrieb/                          Deployment, SRE, Compliance, Hardening, Backup/DR
   go-to-market/                     Open-Core, Partner, Pricing, Förderanträge, Launch
   mitarbeit/                        Doku-Standards, ADR-Prozess, Vorlagen
+src/, static/                       Docusaurus-Landingpage und Assets
 ```
 
 Jede Hauptkategorie besitzt eine `_category_.json` (Label, Position, Aufklappverhalten). Die
-Sidebar wird in `sidebars.ts` automatisch aus der Ordnerstruktur erzeugt.
+Sidebar wird in `sidebars.ts` automatisch aus der Ordnerstruktur erzeugt. Code-Konventionen
+(Commit-Sign-off/DCO, Tests, Lizenz-Gate, Stack-Regeln) stehen in
+[`CONTRIBUTING.md`](https://github.com/403access/modular-ai-platform/blob/main/CONTRIBUTING.md).
 
 ## 3. Frontmatter und Formatierung
 

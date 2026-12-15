@@ -49,7 +49,7 @@ Risikowert = W × A. Schwellenwerte: ≥ 15 kritisch, 8–14 hoch, 4–7 mittel,
 
 | ID | Entscheidung | Optionen | Benötigt bis | Status |
 | --- | --- | --- | --- | --- |
-| D-01 | Primärer Stack für Backend und Connectoren | Python/FastAPI + Worker (empfohlen) vs. Go + Python-Sidecars | Ende H4 | Vorschlag in ADR-002 |
+| D-01 | Primärer Stack für Backend und Connectoren | Bun/TypeScript-Monorepo (entschieden) vs. Python/FastAPI + Worker | Ende H4 | Entschieden in ADR-016 (ersetzt ADR-002) |
 | D-02 | Standard-Vektorindex im MVP | pgvector (einfach) vs. Qdrant (skalierbarer, hybrid-stark) | Ende H4 | Vorschlag: pgvector als Pflicht, Qdrant als empfohlenes Profil (ADR-005) |
 | D-03 | Lizenzmodell des offenen Kerns | Apache-2.0 (empfohlen) vs. MIT vs. BUSL | Ende H3/H4 | Vorschlag in ADR-014 |
 | D-04 | Erstes DMS für Enterprise-Konnektor | DocuWare (empfohlen) vs. DATEV vs. SAP | Ende H2.2 | Interview- und API-Prüfung |

@@ -28,13 +28,13 @@ in unterschiedlichen Umgebungen dimensioniert, vernetzt, installiert und überge
 | --- | --- | --- | --- |
 | reverse-proxy (Caddy/Traefik) | 0,5 vCPU / 0,5 GB | 0,5 vCPU / 0,5 GB | TLS, Routing |
 | studio | 0,25 vCPU / 0,25 GB | 0,25 vCPU / 0,25 GB | statische Dateien |
-| control-api | 1 vCPU / 2 GB | 1 vCPU / 2 GB | FastAPI |
+| control-api | 1 vCPU / 2 GB | 1 vCPU / 2 GB | Hono auf Bun |
 | query-api | 2 vCPU / 4 GB | 2 vCPU / 4 GB | Retrieval + Orchestrierung |
 | worker (ingest/eval) | 2 vCPU / 4 GB | 2 vCPU / 4 GB | Parsing benötigt RAM-Spitzen |
 | ai-gateway + pii-guard | 1 vCPU / 2 GB | 1 vCPU / 2 GB | LiteLLM + Presidio |
 | PostgreSQL/pgvector | 2 vCPU / 8 GB | 2 vCPU / 8 GB | Daten + Vektoren |
 | Redis | 0,5 vCPU / 1 GB | 0,5 vCPU / 1 GB | Cache/Locks |
-| MinIO/S3 | 1 vCPU / 2 GB | 1 vCPU / 2 GB | Objektspeicher |
+| S3-kompatibler Objektspeicher (Dev: SeaweedFS) | 1 vCPU / 2 GB | 1 vCPU / 2 GB | Objektspeicher |
 | Observability (optional) | 1 vCPU / 4 GB | 1 vCPU / 4 GB | OTel/Prometheus/Grafana/Loki |
 | vLLM/TEI (optional) | – | GPU 24–48 GB VRAM / 16–32 GB RAM | lokale Modelle |
 | **Summe (Richtwert)** | **8 vCPU / 32 GB / 500 GB SSD** | **12 vCPU / 64 GB / 1 TB SSD + GPU** | plus Wachstumsreserve |

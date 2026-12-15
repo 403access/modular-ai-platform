@@ -15,9 +15,10 @@ bis H4.7.
 
 ## 1. Architekturprinzipien
 
-1. **Modularer Monolith + Worker:** Control Plane und Query API sind getrennte Python-Dienste,
-   teilen aber Codebasis und Datenbank; Ingestion/Eval laufen asynchron in Workern. Das hält
-   das Self-Hosting einfach und erlaubt spätere horizontale Skalierung.
+1. **Modularer Monolith + Worker:** Control Plane und Query API sind getrennte
+   TypeScript-Dienste auf Bun (Hono), teilen aber Codebasis und Datenbank; Ingestion/Eval
+   laufen asynchron in Workern. Das hält das Self-Hosting einfach und erlaubt spätere
+   horizontale Skalierung (ADR-001, ADR-016).
 2. **Deklarative Konfiguration:** Quellen, Pipelines, Policies und Indexprofile sind
    versionierte Daten – keine versteckten Dateien oder manuellen Serverzustände.
 3. **Database-per-Installation, Tenant-ID überall:** PostgreSQL ist das System of Record;
@@ -80,12 +81,12 @@ flowchart LR
     end
 
     subgraph App["Application-Zone"]
-        Studio["studio<br/>React SPA"]
-        Control["control-api<br/>FastAPI"]
-        Query["query-api<br/>FastAPI"]
-        Worker["worker<br/>Ingestion · Eval · Maintenance"]
-        GW["ai-gateway<br/>LiteLLM Proxy"]
-        PII["pii-guard<br/>Presidio-Wrapper"]
+        Studio["web (Studio)<br/>React · Vite · shadcn/ui"]
+        Control["control-api<br/>Hono (Bun)"]
+        Query["query-api<br/>Hono (Bun)"]
+        Worker["worker<br/>Bun · Ingestion · Eval · Maintenance"]
+        GW["ai-gateway<br/>LiteLLM Proxy (Python-Sidecar)"]
+        PII["pii-guard<br/>Presidio-Wrapper (Python-Sidecar)"]
     end
 
     subgraph Data["Data-Zone"]
@@ -140,8 +141,8 @@ flowchart LR
 
 | Komponente | Verantwortung | Nicht zuständig für |
 | --- | --- | --- |
-| **reverse-proxy** | TLS-Terminierung, Host-/Pfad-Routing (`/` → studio, `/api/` → control-api, `/v1/` → query-api), Basis-Rate-Limits, Security-Header | Autorisierung, Geschäftslogik |
-| **studio** | Admin- und Query-Oberfläche; ruft nur APIs auf | direkte Datenbank-/Indexzugriffe, Policy-Entscheidungen |
+| **reverse-proxy** | TLS-Terminierung, Host-/Pfad-Routing (`/` → web/Studio, `/api/v1/query*` → query-api, übrige `/api/*` → control-api), Basis-Rate-Limits, Security-Header | Autorisierung, Geschäftslogik |
+| **web (Studio)** | Admin- und Query-Oberfläche (React, shadcn/ui, TanStack Query, Zustand); ruft nur APIs auf | direkte Datenbank-/Indexzugriffe, Policy-Entscheidungen |
 | **control-api** | Workspaces, Quellen, Pipelines/Specs, Policies, Evaluations-Metadaten, Audit-Abfragen, Scheduling | Dokumentverarbeitung, Antwortgenerierung |
 | **query-api** | Query-Validierung, AuthZ/ACL-Durchsetzung, Hybrid-Retrieval, Reranking, Antwortgenerierung, Zitate, Feedback | Konfigurationsänderungen, Ingestion |
 | **worker** | Queue-Consumer für Sync, Parsing, Chunking, Embedding, Indexierung, Evaluationsläufe, Retention/Löschung | synchrone Nutzeranfragen |
@@ -159,11 +160,11 @@ flowchart LR
 
 | Bereich | Technologie | Begründung / ADR |
 | --- | --- | --- |
-| Backend / Worker | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic | Ökosystem für Parsing, ML, Presidio, LiteLLM; ADR-002 |
-| Frontend | React 19, TypeScript, Vite; eigenes Designsystem | Reifes Ökosystem, unabhängig vom Docusaurus-Doku-Stack |
+| Backend / Worker | TypeScript (strict), Bun 1.4, Hono, Zod, Drizzle ORM, `drizzle-kit` | Einheitliche Typen über API/Domain/UI, schnelle DX; ADR-016 (ersetzt ADR-002) |
+| Frontend | React 19, Vite, Tailwind CSS v4, shadcn/ui (`@map/ui`), TanStack Query, Zustand | shadcn/ui im Monorepo anpassbar; klare Trennung von Server- und Client-State |
 | Datenbank | PostgreSQL 16, pgvector, Row-Level Security | Ein System of Record, Transaktionen + Vektor-Baseline; ADR-004/005 |
 | Vektor-/Suchindex (Enterprise) | Qdrant, OpenSearch | Skalierung, Hybrid-/BM25-Stärke; ADR-005 |
-| Objektspeicher | S3-kompatibel (MinIO, Ceph, Cloud-S3 in EU) | Portabilität, On-Prem/Air-Gap |
+| Objektspeicher | S3-kompatibel (Dev: SeaweedFS; produktiv Ceph, Cloud-S3 in EU) | Portabilität, On-Prem/Air-Gap |
 | Cache / Locks | Redis 7 | Einfach, bewährt; kein Broker-Zwang; ADR-011 |
 | Job-Queue | PostgreSQL Outbox + `FOR UPDATE SKIP LOCKED` | Keine zusätzliche Infrastruktur im MVP; ADR-011 |
 | AI-Gateway | LiteLLM Proxy | OpenAI-kompatible Abstraktion, Budgets, Keys; ADR-007 |
@@ -263,7 +264,7 @@ sequenceDiagram
 
 | Modus | Komponenten | Zielumgebung |
 | --- | --- | --- |
-| **Compose Core** | proxy, studio, control-api, query-api, worker, gateway, pii-guard, postgres, redis, object-store (MinIO) | Pilot, Entwicklung, kleine Produktion (≤ 50 Nutzer) |
+| **Compose Core** | proxy/nginx + web, control-api, query-api, worker, gateway, pii-guard (ab H5.4), postgres, redis, object-store (S3-kompatibel, Dev: SeaweedFS) | Pilot, Entwicklung, kleine Produktion (≤ 50 Nutzer) |
 | **Compose + Local AI** | zusätzlich vLLM/TEI (GPU/CPU) | souveräner Pilot ohne externe Modellroute |
 | **Helm Enterprise** | alle Komponenten inkl. Qdrant, OpenSearch, HA-Replicas, Observability | Enterprise, Private Cloud, mehrere Hundert Nutzer |
 | **Air-Gapped** | Helm/Compose + Offline-Bundle (Images, Charts, Modelle) | regulierte Umgebungen ohne Internet |
@@ -278,7 +279,7 @@ sequenceDiagram
 - **Idempotenz:** Schreibende API-Aufrufe akzeptieren `Idempotency-Key`; Worker-Jobs sind
   idempotent über `(tenant_id, job_type, dedupe_key)`.
 - **Versionierung:** APIs unter `/api/v1`, Pipeline-Specs mit `apiVersion: map/v1`,
-  DB-Migrationen über Alembic (vorwärts/rückwärts getestet).
+  DB-Migrationen über Drizzle/`drizzle-kit` (vorwärts getestet, Reset/Neuaufbau in CI).
 - **Zeit und Sprache:** UTC in Datenbank/Logs, ISO-8601 in APIs; UTF-8 überall;
   mehrsprachige Analysen (DE/EN/FR) in Parsing, Suche und Evaluation.
 

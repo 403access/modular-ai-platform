@@ -16,7 +16,7 @@ EU-Cloud oder air-gapped.
 
 | Profil | Enthaltene Komponenten | Zielumgebung |
 | --- | --- | --- |
-| **`minimal`** | reverse-proxy, studio, control-api, query-api, worker, ai-gateway, pii-guard, postgres, redis, MinIO | Entwicklung, Demo, sehr kleine Installationen |
+| **`minimal`** | reverse-proxy/nginx + web, control-api, query-api, worker, ai-gateway, mock-llm (nur Dev), postgres, redis, S3-kompatibler Objektspeicher | Entwicklung, Demo, sehr kleine Installationen |
 | **`core`** | wie `minimal` + Observability-Basis (otel-collector, prometheus, grafana, loki) + Backup-Jobs | Pilot, kleine Produktion (≤ 50 Nutzer) |
 | **`local-ai`** | `core` + vLLM/TEI (GPU- oder CPU-Inferenz) | souveräner Betrieb ohne externe Modellrouten |
 | **`enterprise`** | Helm-Deployment mit HA-Replikas, Qdrant, OpenSearch, externem S3, Managed PostgreSQL, SSO, HA-Observability | Enterprise, Private Cloud, mehrere Hundert Nutzer |
@@ -28,9 +28,10 @@ EU-Cloud oder air-gapped.
 
 - **Einsatz:** MVP, Pilot, Entwicklung, kleine Produktion.
 - **Aufbau:** Eine VM (oder ein Host) betreibt alle Container über `docker compose` mit
-  benannten Volumes für PostgreSQL, Redis, MinIO und optional Qdrant/OpenSearch.
-- **Reverse Proxy:** Caddy/Traefik/Nginx terminiert TLS und routet `/` → `studio`,
-  `/api/` → `control-api`, `/v1/` → `query-api`.
+  benannten Volumes für PostgreSQL, Redis, S3-kompatiblen Objektspeicher (Dev: SeaweedFS) und
+  optional Qdrant/OpenSearch.
+- **Reverse Proxy:** Nginx/Caddy/Traefik terminiert TLS und routet `/` → `web` (Studio),
+  `/api/v1/query*` → `query-api`, übrige `/api/*` → `control-api`.
 - **Persistenz:** Alle zustandsbehafteten Daten liegen in Volumes oder externem S3/Postgres;
   Container sind austauschbar.
 - **Grenzen:** Kein HA; Wartungsfenster für Upgrades; geeignet bis ca. 50 aktive Nutzer und
@@ -67,14 +68,14 @@ EU-Cloud oder air-gapped.
 
 ```mermaid
 flowchart TB
-    U["Browser / API-Client"] -->|"443/TLS"| RP["reverse-proxy<br/>Caddy/Traefik"]
-    RP -->|"/"| ST["studio"]
-    RP -->|"/api/"| CA["control-api"]
-    RP -->|"/v1/"| QA["query-api"]
+    U["Browser / API-Client"] -->|"443/TLS"| RP["reverse-proxy / nginx"]
+    RP -->|"/"| ST["web (Studio)"]
+    RP -->|"/api/"| CA["control-api (Hono)"]
+    RP -->|"/api/v1/query*"| QA["query-api (Hono)"]
 
-    CA --> PG[("postgres")]
+    CA --> PG[("postgres + pgvector")]
     CA --> RD[("redis")]
-    CA --> S3[("minio / S3")]
+    CA --> S3[("object-store<br/>S3-kompatibel (Dev: SeaweedFS)")]
     QA --> PG
     QA --> RD
     QA --> S3
@@ -113,16 +114,18 @@ HNSW-Overhead). Konkrete Werte werden in H7.1 als Kapazitätsrechner dokumentier
 | Dienst | Standardport (intern) | Exposition | Hinweise |
 | --- | --- | --- | --- |
 | reverse-proxy | 443 (extern), 80 (Redirect) | öffentlich/Intranet | Nur 443 nach außen; HSTS, Security-Header |
-| studio | 80 | nur über Proxy | statische SPA |
-| control-api | 8000 | nur über Proxy | `/api/` |
-| query-api | 8000 | nur über Proxy | `/v1/` |
-| ai-gateway (LiteLLM) | 4000 | intern | nur aus App-Zone |
+| web (Studio) | 80 | nur über Proxy | Nginx liefert SPA + Proxy-Regeln |
+| control-api | 8000 | nur über Proxy | `/api/` (Hono/Bun) |
+| query-api | 8000 | nur über Proxy | `/api/v1/query*` (Hono/Bun) |
+| worker | 8000 | intern | Health/Heartbeat (Host-Mapping 8003) |
+| mock-llm (nur Dev) | 8090 | intern/Host | deterministischer OpenAI-kompatibler Mock |
+| ai-gateway (LiteLLM) | 4000 | intern | Python-Sidecar, nur aus App-Zone |
 | pii-guard | 8000 | intern | nur Gateway |
 | postgres | 5432 | intern | TLS optional im internen Netz, empfohlen |
 | redis | 6379 | intern | Passwort/TLS im Enterprise-Profil |
 | qdrant | 6333 (HTTP), 6334 (gRPC) | intern | optional |
 | opensearch | 9200 | intern | optional; Security-Plugin/TLS empfohlen |
-| object-store (MinIO) | 9000 (S3), 9001 (Konsole) | intern | Konsole standardmäßig deaktiviert |
+| object-store (S3-kompatibel) | 8333 intern (Dev: SeaweedFS; Host 9000); produktiv 9000/443 | intern | Dev ohne Auth; produktiv TLS + Least-Privilege-Keys |
 | otel-collector | 4317 (gRPC), 4318 (HTTP) | intern | OTLP |
 | prometheus / grafana / loki | 9090 / 3000 / 3100 | Grafana optional per SSO | Monitoring |
 

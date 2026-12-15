@@ -84,7 +84,7 @@ Rechtsprüfung vertieft.
 ### 3.4 Anwendungssicherheit
 
 - **Orientierung:** OWASP ASVS Level 2 (Ziel), OWASP Top 10 und LLM Top 10 als Prüfraster.
-- Eingabevalidierung über Pydantic-Schemas; Output-Encoding im Studio; CSP/Security-Header.
+- Eingabevalidierung über Zod-Schemas; Output-Encoding im Studio; CSP/Security-Header.
 - Keine SQL-String-Konkatenation; parametrisierte Queries; Text-to-SQL mit AST-Validierung
   und Read-only-Rolle (H4.4).
 - Fehlermeldungen ohne Stacktraces/Secrets; Problem Details mit `trace_id`.
@@ -92,7 +92,7 @@ Rechtsprüfung vertieft.
 
 ### 3.5 Supply Chain und Secure SDLC
 
-- Gepinnte Abhängigkeiten (`package-lock.json`, `uv.lock`/`requirements.txt` mit Hashes für Python).
+- Gepinnte Abhängigkeiten (`bun.lock` mit festen Versionen; Python-Sidecars mit gepinnten Images und Lockfiles).
 - SBOM (CycloneDX/SPDX) pro Release; Container-Image-Scanning; Images signiert (cosign) und
   mit Digests referenziert.
 - Code-Review verpflichtend; Security-Checks in CI (Secret-Scan, SAST, Dependency-Scan,
