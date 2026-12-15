@@ -113,6 +113,7 @@ erDiagram
 
 | Methode & Pfad | Zweck | Rolle/Scope | Idempotent |
 | --- | --- | --- | --- |
+| `GET /api/v1/workspaces` | Workspaces auflisten (Drizzle/PostgreSQL; H5.1-Baseline) | Admin, Builder, Auditor (lesen) | – |
 | `GET /api/v1/workspaces/{ws}` | Workspace-Info, Edition, Status | Admin, Auditor (lesen) | – |
 | `GET/POST /api/v1/workspaces/{ws}/sources` | Quellen auflisten/anlegen | Admin, Builder | ja (Key) |
 | `POST /api/v1/workspaces/{ws}/sources/{id}/test` | Verbindungstest | Admin, Builder | ja |

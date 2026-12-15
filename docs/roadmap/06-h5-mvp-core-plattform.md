@@ -87,6 +87,7 @@ ohne Reibungsverluste aufbauen können.
     index-adapters/     IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter
     gateway-client/     Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM
     eval-harness/       E0-Eval-CLI, G0/G4-Datasets, Metriken, Reports, ACL-Gate
+  e2e/                  Playwright-Suite gegen den vollständigen Compose-Stack
   deploy/
     compose/            Referenz-Compose + LiteLLM-Dev-Konfiguration (.env.example im Repo-Root)
     docker/             Gemeinsames Bun-Runtime-Image
@@ -98,16 +99,23 @@ ohne Reibungsverluste aufbauen können.
   Hono, Zod, Drizzle ORM/`drizzle-kit`, PostgreSQL 16 + pgvector; React 19, Vite, Tailwind CSS v4,
   shadcn/ui, TanStack Query, Zustand; Python ausschließlich als Sidecars (LiteLLM, Presidio,
   Parser).
-- **Baseline-Inhalt:** lauffähige Hono-APIs mit `/healthz`, `/readyz`, System-Info und
+- **Baseline-Inhalt:** lauffähige Hono-APIs mit `/healthz`, `/readyz`, System-Info,
+  Drizzle-gestütztem `GET /api/v1/workspaces` (liest Mandanten aus PostgreSQL) und
   validierten Query-/Feedback-Verträgen (bewusst `501 Problem Details` bis H5.4);
   Worker-Health/Heartbeat; deterministischer Mock-LLM; LiteLLM-Gateway mit den Dev-Routen
   `mock-chat` und `mock-embed`; Drizzle-Migration für `tenants` + pgvector-Extension;
-  vollständiger Web-Studio-Shell mit Control-/Query-Status, Fähigkeitslandkarte, Architektur-
-  und Roadmap-Ansicht.
+  vollständiger Web-Studio-Shell mit Control-/Query-Status, Workspaces-Karte (TanStack Query),
+  Fähigkeitslandkarte, Architektur- und Roadmap-Ansicht.
 - **Dev-/Referenz-Deployment:** Docker Compose mit PostgreSQL/pgvector, Redis, S3-kompatiblem
-  SeaweedFS, Mock-LLM, LiteLLM, Control-/Query-API, Worker und Nginx-Web-Container;
-  `make up` startet den Stack, `bun run dev:infra` + `bun run dev` startet die Infrastruktur in
-  Docker und die Bun-Apps mit Hot Reload auf dem Host.
+  SeaweedFS, einmaligem Drizzle-`migrate`-Service, Mock-LLM, LiteLLM, Control-/Query-API,
+  Worker und Nginx-Web-Container; `make up` startet den Stack inkl. Migration,
+  `bun run dev:infra` + `bun run dev` startet die Infrastruktur in Docker und die Bun-Apps mit
+  Hot Reload auf dem Host.
+- **E2E-Tests (Playwright):** `e2e/` prüft den vollständigen Compose-Stack: Service-
+  Erreichbarkeit/Readiness, Drizzle-Persistenz (Workspace anlegen → Control API → Browser-UI),
+  Query-API-Vertrag (`501`/`400`/Trace-ID-Propagation durch Nginx), LiteLLM → Mock-LLM
+  (Chat, Embeddings, 401) sowie Studio-Browser-Flows (Live-Status, Tabs via Zustand,
+  Dark-Mode-Toggle, keine Page-Errors). `make e2e` startet den Stack und führt die Suite aus.
 - **CI-Gates (GitHub Actions):**
   - Biome (Lint/Format), TypeScript-Typecheck über alle Workspaces + Skripte, `bun test`,
     Build der Bun-Services und der Vite-Web-App,
@@ -117,6 +125,8 @@ ohne Reibungsverluste aufbauen können.
     scheitern),
   - Secret-Scan, Lizenz-Gate, DCO-Check für PR-Commits, Docker-Compose-Validierung,
     Upload der Eval-Reports,
+  - separater E2E-Job: Compose-Stack bauen/starten, Playwright-Chromium installieren,
+    Full-Stack-E2E-Suite ausführen, bei Fehlern Logs/Traces/Screenshots als Artefakt hochladen,
   - Docusaurus-Typecheck und -Build im separaten Documentation-Workflow.
 - **Test-Baseline:** Unit-/Contract-Tests für Core, Domain (ACL, Zitate, Pipeline-Specs), API,
   API-Client, DB-Schema, Pipeline, Connector-Registry, Index-Adapter, Gateway-Client,
@@ -128,9 +138,10 @@ ohne Reibungsverluste aufbauen können.
 - **Lizenz/Beitrag:** Apache-2.0 (`LICENSE`), `CONTRIBUTING.md`, `SECURITY.md`,
   `CODE_OF_CONDUCT.md`, DCO-Check (`git commit -s`).
 
-**Lieferobjekte:** Monorepo mit 5 Apps und 11 Packages, `deploy/compose` + Nginx/App-Images,
-`.github/workflows/ci.yml`, `packages/eval-harness` (E0) inkl. Datasets, Security-/Lizenz-/
-DCO-Skripte, Projekt- und Beitragsdokumente.
+**Lieferobjekte:** Monorepo mit 5 Apps und 11 Packages, `deploy/compose` + Nginx/App-Images
+(inkl. `migrate`-Service), `.github/workflows/ci.yml` mit E2E-Job, Playwright-Suite unter
+`e2e/`, `packages/eval-harness` (E0) inkl. Datasets, Security-/Lizenz-/DCO-Skripte, Projekt-
+und Beitragsdokumente.
 
 **Akzeptanzkriterien:**
 
@@ -141,7 +152,11 @@ DCO-Skripte, Projekt- und Beitragsdokumente.
       (`bun run eval:leaky` endet mit Exit-Code 1).
 - [x] Drizzle-Migration wendet `tenants` + pgvector an; `db:verify` und `db:reset` laufen
       erfolgreich (Reset/Neuaufbau statt Down-Migration; expand/contract-Strategie für Releases).
-- [x] Web-Studio baut und zeigt Live-Status aus Control- und Query-API über TanStack Query.
+- [x] Web-Studio baut und zeigt Live-Status aus Control- und Query-API sowie Drizzle-gelesene
+      Workspaces über TanStack Query.
+- [x] Full-Stack-E2E-Suite (Playwright) besteht gegen den Docker-Compose-Stack: 7 Tests
+      (Services, Drizzle/Postgres/Control-API/Browser, Query-Vertrag, LiteLLM→Mock-LLM,
+      Studio-Tabs/Dark-Mode) inkl. Artefakt-Upload in CI.
 
 **Abhängigkeiten/Risiken:** ADR-016 (Bun-/TypeScript-Monorepo) ersetzt ADR-002 und wird hier
 erstmals praktisch validiert; ADR-011 (PostgreSQL-Queue) folgt in H5.3. Risiko: Zwei Runtimes
