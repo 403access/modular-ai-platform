@@ -12,16 +12,12 @@ export const GATEWAY_API_KEY = process.env.E2E_GATEWAY_API_KEY ?? 'sk-map-dev';
 export const E2E_WORKSPACE_SLUG = 'e2e-studio-demo';
 export const E2E_WORKSPACE_NAME = 'E2E Demo Workspace';
 
-/** Seedet einen Workspace über Drizzle ORM direkt in PostgreSQL. */
-export async function seedWorkspace(input: {
-  slug: string;
-  name: string;
-  edition?: string;
-}): Promise<void> {
+/** Seedet einen Workspace über Drizzle ORM direkt in PostgreSQL und liefert den Datensatz zurück. */
+export async function seedWorkspace(input: { slug: string; name: string; edition?: string }) {
   const { db, close } = createDb(databaseUrl());
   try {
     await deleteWorkspaceBySlug(db, input.slug);
-    await createWorkspaceRecord(db, {
+    return await createWorkspaceRecord(db, {
       slug: input.slug,
       name: input.name,
       edition: input.edition ?? 'community',

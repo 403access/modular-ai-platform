@@ -33,9 +33,11 @@ Seit H5.1 ist das Repository ein Bun-/TypeScript-Monorepo (ADR-016); die Doku bl
 
 ```text
 apps/                               Produktanwendungen (web, control-api, query-api, worker, mock-llm)
+connectors/                         Baseline-Konnektoren (smb, web, s3, m365) auf Basis des Connector-SDK
 packages/                           Interne Workspaces (core, domain, api, api-client, ui, db, pipeline,
                                     connector-sdk, index-adapters, gateway-client, eval-harness)
-deploy/                             Compose-, Docker- und Nginx-Referenzen
+e2e/                                Playwright-Suite gegen den vollständigen Compose-Stack
+deploy/                             Compose-, Docker-, Nginx- und E2E-Fixture-Referenzen
 scripts/                            Secret-Scan, Lizenz-Gate, DCO-Check
 docs/
   intro.md                          Projektübersicht (Slug /)

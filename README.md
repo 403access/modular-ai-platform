@@ -1,12 +1,13 @@
 # Modular AI Platform
 
 Souveräne Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage für Europa –
-als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.1-Engineering-Baseline
+als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.2-Connector-Baseline
 und CI-Gates.
 
 - **Dokumentation:** <https://403access.github.io/modular-ai-platform/>
-- **Status:** H5.1 Engineering Baseline (`v0.1.0`-Vorstufe). Die Query-Pipeline (H5.2–H5.4) ist noch
-  nicht implementiert; Endpunkte antworten bewusst mit `501 Problem Details`, statt Antworten zu simulieren.
+- **Status:** H5.1 Engineering Baseline + H5.2 Connector-SDK/Baseline-Konnektoren (SMB, Web, S3, M365
+  read-only) sind umgesetzt. Die Query-Pipeline (H5.3–H5.4) ist noch nicht implementiert; Endpunkte
+  antworten bewusst mit `501 Problem Details`, statt Antworten zu simulieren.
 
 ## Tech-Stack
 
@@ -16,7 +17,8 @@ und CI-Gates.
 | Sprache | **TypeScript** (strict) über alle Apps/Packages; **Zod** für Verträge & Validierung |
 | Frontend (`apps/web`) | **React 19**, **Vite**, **Tailwind CSS v4**, **shadcn/ui** (`packages/ui`), **TanStack Query** (Server-State), **Zustand** (Client-State) |
 | Backend-APIs | **Hono** auf Bun (`control-api`, `query-api`, `worker`, `mock-llm`) |
-| Datenbank | **PostgreSQL 16 + pgvector**, **Drizzle ORM** + `drizzle-kit` (Schema, Migrationen, Repository-Zugriffe) |
+| Konnektoren | `@map/connector-sdk` (Protokoll, Registry, Contract-Test-Kit) + `@map/connector-smb`, `-web`, `-s3`, `-m365` (read-only) |
+| Datenbank | **PostgreSQL 16 + pgvector**, **Drizzle ORM** + `drizzle-kit` (Schema, Migrationen, Workspace-/Quellen-/SyncRun-Repositories) |
 | Objektspeicher (Dev) | S3-kompatibles **SeaweedFS** (produktiv: Ceph/EU-Cloud-S3) |
 | KI-Sidecars (Python) | **LiteLLM** (Gateway), später **Presidio** (PII) und **Docling/Tika/Tesseract** (Parsing) – nur dort, wo das Python-Ökosystem dominiert (ADR-016) |
 | Tests / Eval | `bun test`, E0-Eval-Harness (`@map/eval-harness`) mit G0/G4-Datasets und ACL-Gate |
@@ -56,20 +58,25 @@ produktiv verwendet werden. Die Web-App proxied `/api/v1/query*` zur Query API u
 ```text
 apps/
   web/                  React + Vite + shadcn/ui + TanStack Query + Zustand (Studio)
-  control-api/          Hono-Control-Plane: Health, Readiness, System-Info, Fähigkeiten
+  control-api/          Hono-Control-Plane: System-Info, Workspaces, Connector-Katalog, Quellen, Sync-Läufe
   query-api/            Hono-Query-Plane: Health, Vertragsprüfung; 501 bis H5.4
   worker/               Bun-Worker: Health/Heartbeat; Queue-Consumer folgt in H5.3
   mock-llm/             Deterministischer OpenAI-kompatibler Mock (Chat, Embeddings, Rerank)
+connectors/
+  smb/                  SMB/CIFS: Pfadnormalisierung, Delta, NTFS-SID-ACLs (unauflösbar → partial)
+  web/                  Web-Crawler: SSRF-Schutz, robots.txt, ETag/Hash-Delta, Größenlimits
+  s3/                   S3-kompatibel: paginiertes Listing, Prefix-ACL, Delta/Löschung
+  m365/                 Microsoft Graph read-only: Drive-Delta, Permissions, 429-Retry-After
 e2e/                    Playwright-Suite gegen den vollständigen Compose-Stack
 packages/
   core/                 Kernel: Result, AppError/Problem Details, IDs, Config, Logger
   domain/               ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung
-  api/                  Zod-Verträge (Query, System, Problem Details, SSE-Events)
+  api/                  Zod-Verträge (Query, System, Connectors, Quellen/Sync, Problem Details, SSE)
   api-client/           Typisierter Fetch-Client + TanStack-Query-Hooks
   ui/                   shadcn/ui-Komponenten (Button, Badge, Card, Alert, Separator, …)
-  db/                   Drizzle-Schema, Migrationen, Workspace-Repository, Readiness-Check
+  db/                   Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-Repositories
   pipeline/             Knoten-Registry, Pipeline-Plan-Kompilierung (Basis H5.3)
-  connector-sdk/        Connector-Protokoll, Change-Events, ACL-Snapshots, Registry
+  connector-sdk/        Connector-Protokoll, Change-Events, Checkpoints, ACL-Snapshots, Contract-Kit, Registry
   index-adapters/       IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter
   gateway-client/       Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM
   eval-harness/         E0-Eval-CLI, G0/G4-Datasets, Metriken, Reports, ACL-Gate
@@ -77,6 +84,7 @@ deploy/
   compose/              docker-compose.yml + LiteLLM-Dev-Konfiguration
   docker/Dockerfile.app Gemeinsames Runtime-Image für Bun-Apps
   nginx/default.conf    Reverse Proxy für die Web-App
+  e2e-site/             Statische Fixture-Seite für Web-Connector-E2E (robots.txt, Seiten)
 scripts/                Secret-Scan, Lizenz-Gate
 docs/                   Docusaurus-Dokumentation (Projektüberblick, Roadmap, Architektur, ADRs)
 src/, static/           Docusaurus-Site (Landingpage, Styles)
@@ -104,11 +112,32 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
 | `make e2e` / `make e2e-down` | Compose-Stack starten, E2E-Suite ausführen / Stack inkl. Volumes stoppen |
 | `make check` | Lint, Typecheck, Tests, Build, Eval-Smoke, Security-Gates |
 
-## API-Baseline (H5.1)
+## H5.2 – Connector-SDK & Baseline-Konnektoren
+
+- **Connector-SDK:** `validateConfig`, `healthcheck`, `discover`, `sync` (Change-Events inkl.
+  `checkpoint`-Cursor), `fetch`, `fetchAcl`; gemeinsames Contract-Test-Kit `runConnectorContract`
+  prüft Config-Validierung, Healthcheck, Discovery, Voll-Sync, Fetch, ACL-Snapshot, unveränderten
+  Delta-Lauf, Änderungs-Upsert und Löschpropagation.
+- **SMB:** `@marsaud/smb2`-Transport, Pfadnormalisierung, Include-/Exclude-Globs, Scan-Delta,
+  NTFS-SID-Mapping; ohne ACL-Provider oder bei unauflösbaren SIDs fail-closed `acl_status=partial`.
+- **Web:** Host-Allowlist, SSRF-Schutz (private/loopback/link-local/Metadaten-IPs, IPv4-gemappte
+  IPv6), robots.txt mit Longest-Match, Redirect-Prüfung, Seiten-/Tiefen-/Größenlimits, Hash-/ETag-Delta,
+  Löschung nur bei vollständigem Crawl.
+- **S3:** AWS SDK v3, paginiertes Listing, Prefix-Filter, ETag-/Größen-Delta, Delete-Erkennung,
+  Prefix-ACL (`publicPrefixes` → everyone, `defaultPrincipalRefs` → internal, sonst `partial`).
+- **M365 (read-only):** OAuth2 Client Credentials mit Token-Cache, Graph-Delta pro Drive
+  (nextLink/deltaLink), Item-Permissions (User/Gruppen/anononym/organisation; nicht auflösbar →
+  `partial`), 429-`Retry-After`, Größen-/Typ-Mapping.
+- **Quellen & Sync-API:** Quellen und Sync-Läufe werden über Drizzle in PostgreSQL persistiert
+  (`sources`, `sync_runs`); Syncs laufen in H5.2 synchron im Request und liefern Zähler, ACL-Abdeckung,
+  Cursor und Fehlerklasse. Die asynchrone Queue-Ausführung folgt in H5.3.
+- **Studio:** Neuer Tab **Konnektoren** zeigt den Katalog aus der Control API inkl. Fähigkeiten.
+
+## API-Baseline (H5.2)
 
 | Dienst | Port (Host) | Endpunkte |
 | --- | --- | --- |
-| Control API | 8001 | `GET /healthz`, `GET /readyz`, `GET /api/v1/system/info`, `GET /api/v1/workspaces` (Drizzle/PostgreSQL) |
+| Control API | 8001 | `GET /healthz`, `GET /readyz`, `GET /api/v1/system/info`, `GET /api/v1/workspaces`, `GET /api/v1/connectors`, `GET/POST /api/v1/workspaces/{ws}/sources`, `DELETE /api/v1/workspaces/{ws}/sources/{id}`, `POST …/sources/{id}/test`, `POST …/sources/{id}/sync`, `GET …/sources/{id}/sync-runs`, `GET /api/v1/workspaces/{ws}/sync-runs/{runId}` |
 | Query API | 8002 | `GET /healthz`, `GET /readyz`, `GET /api/v1/query/health`, `POST /api/v1/query` (validiert, `501` bis H5.4), `POST /api/v1/query/{id}/feedback` |
 | Worker | 8003 | `GET /healthz`, `GET /readyz` |
 | Mock-LLM | 8090 | `GET /healthz`, `POST /v1/chat/completions`, `POST /v1/embeddings`, `POST /v1/rerank` |
@@ -129,8 +158,17 @@ Hono-APIs, Worker, PostgreSQL/pgvector via Drizzle, LiteLLM, Mock-LLM, SeaweedFS
 - Query-API-Vertrag: `POST /api/v1/query` → `501 Problem Details` (kein Fake-Answer), Validierung
   → `400`, Trace-ID-Propagation durch Nginx,
 - LiteLLM-Gateway → Mock-LLM: Chat-Completion, 1024-dim Embeddings, 401 ohne Auth,
-- Browser-Flows: Live-Statuskarten, Fähigkeitslandkarte, Tab-Wechsel über Zustand, Dark-Mode-Toggle,
-  keine `pageerror`s.
+- **S3-Konnektor gegen echtes SeaweedFS:** Bucket über AWS SDK befüllen → Quelle über Control API
+  anlegen → Voll-Sync (2 Upserts, ACL valid) → Delta (1 geändert, 1 neu, 1 gelöscht) → unveränderter
+  Lauf (0 Upserts/Deletes) → Sync-Historie und Quellen-Cursor,
+- **Web-Konnektor gegen die Nginx-Fixture-Seite:** Crawl über `http://web/e2e-site/index.html` →
+  3 Upserts, `robots.txt`-Seite übersprungen, ACL valid; zweiter Lauf ohne Änderungen,
+- Browser-Flows: Live-Statuskarten, Fähigkeitslandkarte, Konnektoren-Katalog, Tab-Wechsel über
+  Zustand, Dark-Mode-Toggle, keine `pageerror`s.
+
+Aktuell **10 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
+`bun run test` (Web gegen lokalen HTTP-Server, S3 gegen Fake-Client, SMB gegen Fake-Transport,
+M365 gegen Mock-Graph inkl. 429-Retry).
 
 ```bash
 bun run e2e:install   # einmalig: Chromium für Playwright

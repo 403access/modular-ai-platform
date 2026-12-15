@@ -54,6 +54,24 @@ describe('api client', () => {
     expect(result.items[0]?.name).toBe('Demo Workspace');
   });
 
+  test('lists registered connectors with capabilities', async () => {
+    const client = createApiClient({
+      fetchImpl: async () =>
+        jsonResponse({
+          items: [
+            {
+              connectorType: 's3',
+              displayName: 'S3-kompatibler Objektspeicher',
+              capabilities: { acl: true, delta: true, principals: false },
+            },
+          ],
+        }),
+    });
+    const result = await client.listConnectors();
+    expect(result.items[0]?.connectorType).toBe('s3');
+    expect(result.items[0]?.capabilities.delta).toBe(true);
+  });
+
   test('converts Problem Details responses into ApiClientError', async () => {
     const client = createApiClient({
       fetchImpl: async () =>

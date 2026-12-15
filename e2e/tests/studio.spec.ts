@@ -75,6 +75,25 @@ test.describe('Studio Web-App (browser E2E)', () => {
     await expect(page.getByText('Konnektoren & Ingestion', { exact: true })).toBeVisible();
   });
 
+  test('shows the H5.2 connector catalog from the Control API', async ({ page }) => {
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Studio-Bereiche' });
+    await nav.getByRole('button', { name: 'Konnektoren' }).click();
+
+    await expect(page.getByText('Baseline-Konnektoren', { exact: true })).toBeVisible();
+    await expect(page.getByText('SMB/CIFS-Dateifreigabe', { exact: true })).toBeVisible();
+    await expect(page.getByText('Web-Crawler (HTTP/HTTPS)', { exact: true })).toBeVisible();
+    await expect(page.getByText('S3-kompatibler Objektspeicher', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Microsoft 365 (SharePoint/OneDrive, read-only)', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('ACL-Snapshots', { exact: true })).toHaveCount(4);
+    await expect(page.getByText('Quellen & Sync-API (H5.2)', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('POST /api/v1/workspaces/{ws}/sources/{id}/sync', { exact: true }),
+    ).toBeVisible();
+  });
+
   test('toggles dark mode via Zustand and keeps console free of page errors', async ({ page }) => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (error) => pageErrors.push(error));

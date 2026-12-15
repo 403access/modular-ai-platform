@@ -111,7 +111,7 @@ async function readInstalledDependency(
 
 async function workspacePackageJsons(): Promise<Array<{ dir: string; json: PackageJson }>> {
   const result: Array<{ dir: string; json: PackageJson }> = [];
-  for (const group of ['apps', 'packages']) {
+  for (const group of ['apps', 'packages', 'connectors']) {
     let entries: Array<{ name: string; isDirectory(): boolean }>;
     try {
       entries = await readdir(join(ROOT, group), { withFileTypes: true });

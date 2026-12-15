@@ -4,6 +4,7 @@
     "includes": [
       "apps/**",
       "packages/**",
+      "connectors/**",
       "e2e/**",
       "scripts/**",
       "*.json",

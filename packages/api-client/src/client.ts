@@ -1,4 +1,7 @@
 import {
+  CONNECTOR_ROUTES,
+  type ConnectorList,
+  ConnectorListSchema,
   type FeedbackAccepted,
   FeedbackAcceptedSchema,
   type FeedbackRequest,
@@ -120,6 +123,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     listWorkspaces(): Promise<WorkspaceList> {
       return request(fetchImpl, url(SYSTEM_ROUTES.workspaces), WorkspaceListSchema, {
+        method: 'GET',
+        headers: defaultHeaders,
+      });
+    },
+
+    listConnectors(): Promise<ConnectorList> {
+      return request(fetchImpl, url(CONNECTOR_ROUTES.connectors), ConnectorListSchema, {
         method: 'GET',
         headers: defaultHeaders,
       });

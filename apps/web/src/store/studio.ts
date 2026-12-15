@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type StudioSection = 'overview' | 'architecture' | 'rollout';
+export type StudioSection = 'overview' | 'connectors' | 'architecture' | 'rollout';
 
 type StudioState = {
   activeSection: StudioSection;

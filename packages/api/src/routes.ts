@@ -7,6 +7,22 @@ export const SYSTEM_ROUTES = {
   workspaces: `${API_PREFIX}/workspaces`,
 } as const;
 
+// Pfad-Builder für reale IDs (UUIDs/Slugs) und zugleich Hono-Routenmuster (`:ws`, `:id`, `:runId`).
+export const CONNECTOR_ROUTES = {
+  connectors: `${API_PREFIX}/connectors`,
+  sources: (workspaceId: string) => `${API_PREFIX}/workspaces/${workspaceId}/sources`,
+  source: (workspaceId: string, sourceId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/sources/${sourceId}`,
+  sourceTest: (workspaceId: string, sourceId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/sources/${sourceId}/test`,
+  sourceSync: (workspaceId: string, sourceId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/sources/${sourceId}/sync`,
+  sourceSyncRuns: (workspaceId: string, sourceId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/sources/${sourceId}/sync-runs`,
+  syncRun: (workspaceId: string, syncRunId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/sync-runs/${syncRunId}`,
+} as const;
+
 export const QUERY_ROUTES = {
   health: '/healthz',
   ready: '/readyz',

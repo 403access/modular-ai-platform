@@ -47,17 +47,22 @@ services:
   # Open-Source-Alternative; produktiv sind S3-kompatible EU-Dienste (Ceph, Cloud-S3) vorgesehen.
   object-store:
     image: chrislusf/seaweedfs:latest
-    command: ["server", "-s3", "-dir=/data", "-s3.port=8333"]
+    command: ["server", "-s3", "-volume", "-master", "-filer", "-dir=/data", "-s3.port=8333"]
     ports:
       - "${S3_PORT:-9000}:8333"
     volumes:
       - objectdata:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8333/ >/dev/null || exit 1"]
-      interval: 10s
+      # S3-Endpunkt erreichbar UND Volume-Server beim Master registriert (sonst schlagen erste Writes fehl).
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8333/ >/dev/null && curl -fsS http://127.0.0.1:9333/dir/status | grep -q '\"Url\":'",
+        ]
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 10s
+      retries: 24
+      start_period: 5s
 
   mock-llm:
     build: *app-build

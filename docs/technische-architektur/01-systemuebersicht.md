@@ -143,7 +143,7 @@ flowchart LR
 | --- | --- | --- |
 | **reverse-proxy** | TLS-Terminierung, Host-/Pfad-Routing (`/` → web/Studio, `/api/v1/query*` → query-api, übrige `/api/*` → control-api), Basis-Rate-Limits, Security-Header | Autorisierung, Geschäftslogik |
 | **web (Studio)** | Admin- und Query-Oberfläche (React, shadcn/ui, TanStack Query, Zustand); ruft nur APIs auf | direkte Datenbank-/Indexzugriffe, Policy-Entscheidungen |
-| **control-api** | Workspaces, Quellen, Pipelines/Specs, Policies, Evaluations-Metadaten, Audit-Abfragen, Scheduling | Dokumentverarbeitung, Antwortgenerierung |
+| **control-api** | Workspaces, Connector-Katalog, Quellen, Sync-Läufe/Reports, Pipelines/Specs, Policies, Evaluations-Metadaten, Audit-Abfragen, Scheduling | Dokumentverarbeitung, Antwortgenerierung |
 | **query-api** | Query-Validierung, AuthZ/ACL-Durchsetzung, Hybrid-Retrieval, Reranking, Antwortgenerierung, Zitate, Feedback | Konfigurationsänderungen, Ingestion |
 | **worker** | Queue-Consumer für Sync, Parsing, Chunking, Embedding, Indexierung, Evaluationsläufe, Retention/Löschung | synchrone Nutzeranfragen |
 | **ai-gateway** | Einheitlicher Zugriff auf Chat-, Embedding- und Rerank-Modelle; Budgets, Keys, Rate-Limits, Fallbacks, Logging | fachliche Prompt-Logik (bleibt in query-api/worker) |
