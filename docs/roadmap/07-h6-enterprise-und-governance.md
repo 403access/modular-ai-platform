@@ -230,6 +230,68 @@ gründliche Tests und schrittweise Aktivierung. Audit-Volumen kann stark wachsen
 und Archivierung früh einplanen. Risiko: RLS-Lücken durch falsche Session-Kontexte →
 zentrale Kontextsetzung im Repository-Layer und Negativtests.
 
+## H6.4 – Strukturierte Abfragen: Query-Router & Text-to-SQL
+
+**Ziel:** Fragen, die nicht in Dokumenttexten, sondern in strukturierten Daten (z. B.
+DocuWare-Indexfeldern, Rechnungstabellen, Metadaten) beantwortet werden müssen, exakt und
+sicher beantworten – kombiniert mit semantischer Suche.
+
+**Umfang:**
+
+1. **Query-Router:**
+   - Klassifikation in `semantic`, `fact_lookup`, `metadata`, `structured`, `multi_hop`
+     (Hybrid aus strukturiert + semantisch), `unanswerable`.
+   - MVP-Heuristiken plus optionales LLM-Klassifikationsschema (mit Fallback bei Unsicherheit).
+   - Routing-Entscheidung und Gründe werden im Query-Log und im „Wie wurde das gefunden?“-Panel
+     dokumentiert.
+2. **Datenkatalog und Read-only-Views:**
+   - Admin registriert strukturierte Datenquellen (z. B. DocuWare-Indexfelder, PostgreSQL-
+     Reporting-Views, Rechnungstabellen) mit Beschreibung, Spalten, Typen, Beispieldaten
+     (PII-frei), erlaubten Filtern und Berechtigungsspalten.
+   - Nur explizit registrierte Views/Tabellen sind für Text-to-SQL sichtbar; kein Auto-Discovery
+     des gesamten Schemas.
+   - Datenbankrolle ausschließlich mit `SELECT`-Rechten; bevorzugt Read-Replica.
+3. **Text-to-SQL-Pipeline:**
+   - Prompt mit Schema-Allowlist, Beispieldaten, Regeln (nur SELECT, erlaubte Filter,
+     Aggregationen) und Frage.
+   - **AST-Validierung** (z. B. `sqlglot`): nur `SELECT`, erlaubte Tabellen/Spalten/Funktionen,
+     keine Subqueries auf verbotene Tabellen, kein `SELECT *` auf PII-Spalten, ein Statement.
+   - **Serverseitige Zwangsfilter:** `tenant_id` und berechtigungsrelevante Filter werden
+     injiziert, nicht vom LLM erzeugt; Zeilenlimit (z. B. 200) und Statement-Timeout (z. B. 5 s).
+   - **Ergebnisprüfung:** Spalten-Allowlist, PII-Maskierung, maximale Ergebnisgröße;
+     Fehlermeldungen werden nicht roh weitergegeben.
+   - **Antwort:** Ergebnisse werden als Tabelle/Zusammenfassung mit Quellen-/Abfrage-Referenz
+     ausgegeben; bei gemischten Fragen werden strukturierte Fakten und Dokumentzitate
+     kombiniert (z. B. „Rechnungssumme“ + „Zahlungsbedingung im Vertrag“).
+4. **Sicherheit und Missbrauchsschutz:**
+   - Prompt-Injection über strukturierte Werte (z. B. Lieferantenname) wird durch
+     Parametrisierung/Validierung neutralisiert.
+   - Rate-Limits und Query-Kostenkontrolle für Text-to-SQL; keine Ausführung bei Policy-Block.
+   - Audit-Events für ausgeführte SQL-Abfragen (normalisiert, ohne sensible Werte).
+5. **Tests:**
+   - G2-Set mit strukturierten Fragen (Zählen, Summieren, Filtern, Joins über registrierte
+     Views) inkl. ACL-Fällen (Nutzer darf nur bestimmte Zeilen sehen).
+   - Negativtests: DDL/DML, `COPY`, `pg_sleep`, Zugriff auf nicht registrierte Tabellen,
+     mehrfache Statements, PII-Spalten.
+   - Korrektheits- und Ausführungsquote ≥ 95 % im G2-Set.
+
+**Lieferobjekte:** Query-Router, Datenkatalog-API/UI, SQL-Validator, Read-only-Connector,
+kombinierte Antwortbildung, Test-Suite, Admin-Doku.
+
+**Akzeptanzkriterien:**
+
+- [ ] Router wählt bei den G2-Testfragen in ≥ 90 % den korrekten Pfad.
+- [ ] Alle Negativtests werden blockiert und auditiert; keine Schreiboperation möglich.
+- [ ] Strukturierte Antworten nennen Abfrage-Referenz und ggf. Dokumentzitate.
+- [ ] Mandanten-/ACL-Filter sind auch bei Text-to-SQL serverseitig erzwungen.
+- [ ] Korrektheitsquote ≥ 95 % im G2-Set.
+
+**Abhängigkeiten/Risiken:** Schema-/View-Qualität liegt beim Kunden; ohne saubere Views ist
+Text-to-SQL riskant → klare Onboarding-Checkliste. Risiko: LLM generiert syntaktisch
+plausibles, aber fachlich falsches SQL → Ergebnisvalidierung, Stichproben und klare
+Einschränkungen („nur registrierte Views“). DocuWare-Indexfelder müssen dafür in einem
+abfragbaren Modell vorliegen (H6.1).
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
