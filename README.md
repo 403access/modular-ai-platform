@@ -49,7 +49,7 @@ docs/
 - Jede High-Level-Initiative (H1–H8) wird in einem eigenen Pull Request umgesetzt.
 - Jeder Sub-Task (z. B. H4.3) ist genau ein Commit auf dem PR-Branch.
 - PRs werden per Merge-Commit integriert, damit die Sub-Task-Commits in der Historie von `main` erhalten bleiben.
-- Details: [Doku-Standards & Mitarbeitsleitfaden](docs/mitarbeit/doku-standards.md).
+- Details: [Doku-Standards & Mitarbeitsleitfaden](docs/mitarbeit/01-doku-standards.md).
 
 ## Hinweis
 
