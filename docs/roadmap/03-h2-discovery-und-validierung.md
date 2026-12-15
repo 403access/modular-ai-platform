@@ -77,6 +77,37 @@ Bedenken in der Praxis dominieren.
 Risiko: Freundliche Antworten ohne Kaufabsicht → durch konkrete Budgetfragen und die Bitte um
 Pilot-LOI (H2.4) adressiert.
 
+## H2.2 – Quellen- & Konnektor-Inventar für den DACH-Markt
+
+**Ziel:** Die Quellenlandschaft der Zielkunden erfassen und eine belastbare Reihenfolge für
+Konnektoren festlegen – orientiert an Kundennutzen, Machbarkeit, Berechtigungstiefe und
+Differenzierungspotenzial.
+
+**Vorgehen:**
+
+1. **Quellen sammeln:** pro Interview und Marktbeobachtung Quellsysteme, Protokolle, Versionen
+   und Berechtigungsmodelle erfassen.
+2. **Bewerten:** Nutzen (Häufigkeit × Schmerz), technische Machbarkeit, ACL-Fähigkeit,
+   Delta-Fähigkeit, Wartungsaufwand und Lizenzrisiko.
+3. **Priorisieren:** MoSCoW-ähnliche Einordnung in MVP (H5), V1/Enterprise (H6) und Später.
+4. **Offene Fragen dokumentieren:** API-Zugang, Testinstanzen, Zertifizierungen, Rate-Limits,
+   Datenschutzbesonderheiten.
+
+**Lieferobjekt:** [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
+(`docs/validierung/02-konnektor-matrix.md`).
+
+**Akzeptanzkriterien:**
+
+- [x] Jeder priorisierte Konnektor nennt Protokoll/API, Auth, Delta-Fähigkeit, ACL-Quelle,
+      Priorität, Aufwandsklasse und offene Risiken.
+- [x] MVP-Auswahl ist auf maximal vier Quellentypen begrenzt.
+- [x] Enterprise-Konnektoren (DocuWare, DATEV, SAP) sind mit Annahmen und Prüfaufträgen belegt.
+- [x] Die Matrix ist mit H5/H6 und dem technischen Konnektor-Konzept abgeglichen.
+
+**Abhängigkeiten/Risiken:** DocuWare- und SAP-API-Details sind im Projektbriefing nicht
+abschließend spezifiziert und müssen in Spikes (H6.1) geprüft werden. SMB-ACLs erfordern
+eine saubere Auflösung von SIDs zu Benutzern/Gruppen über AD/Entra ID (H6.2).
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
