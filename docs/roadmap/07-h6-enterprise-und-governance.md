@@ -170,6 +170,66 @@ voraussetzungsreich; große Verzeichnisse (100k+ Nutzer) erfordern inkrementelle
 Partitionierung. Risiko: Gruppenexpansion wird langsam → materialisierte Sichten/Caching;
 Rechteänderungen werden verzögert → Alarm bei Sync-Verzug, Fail-Closed bei `stale`.
 
+## H6.3 – Mandantenfähigkeit, Audit-Trails & Datenherkunft
+
+**Ziel:** Mehrere Workspaces sicher in einer Installation betreiben, alle relevanten Aktionen
+manipulationssicher protokollieren und die Herkunft jeder Antwort von der Quelle bis zum Zitat
+nachweisen können.
+
+**Umfang:**
+
+1. **Mandantenhärtung:**
+   - Row-Level-Security (RLS) auf allen mandantenbezogenen Tabellen; erzwungener
+     `app.tenant_id`-Kontext pro Transaktion; Tests, die RLS auch bei fehlerhafter
+     Anwendungsabfrage nachweisen.
+   - Getrennte Index-Namespaces/Collections/Präfixe pro Mandant (Qdrant/OpenSearch/S3);
+     Cache-Keys mit `tenant_id`; Job-/Queue-Trennung und mandantengebundene Worker-Kontexte.
+   - Tenant-Lifecycle: Erstellung, Sperrung, Export und Löschung (inkl. Backups nach Frist).
+   - Optionale mandantenspezifische Verschlüsselung (CMK) im Enterprise-Betrieb.
+2. **Audit-Trail:**
+   - Append-only `audit_event` mit Hash-Verkettung (`prev_hash`/`hash`) pro Mandant;
+     periodische Signierung/Verankerung der Kettenköpfe.
+   - Ereignisklassen gemäß H3.2: Auth, Konfiguration, Datenzugriff (Metadaten), Berechtigungen,
+     Löschung/Retention, Sicherheit.
+   - Export (CSV/JSON) mit Integritätsnachweis; optional WORM-/Object-Lock-Ziel.
+   - Konfigurierbare Aufbewahrung (Standard 12 Monate), Partitionierung und Archivierung.
+3. **Break-Glass und Support-Sitzungen:**
+   - Zeitlich begrenzte Rolle mit Begründung, Freigabe, `support_session_id` in jedem
+     Audit-Event, automatischer Ablauf, Kundenbenachrichtigung.
+   - Keine Einsicht in Klartext-Credentials; eingeschränkte UI-Sicht.
+4. **Datenherkunft (Lineage):**
+   - Vom Chunk/Zitat rückverfolgbar: Dokument → Version → Quell-URI → Sync-Lauf →
+     Pipeline-Version → Index-Generation → ACL-Version.
+   - Lineage-Ansicht im Studio und API-Endpunkt für Auditor:innen.
+   - Nachweis, welche Chunks einer Quelle gelöscht/aktualisiert wurden (Löschprotokoll).
+5. **Retention-Engine:**
+   - Konfigurierbare Regeln pro Workspace/Quelle für Rohdokumente, Chunks, Query-Logs,
+     Debug-Traces, Feedback, Audit; nächtliche Jobs mit Report; Aufbewahrungsnachweise.
+   - Sonderfall „Recht auf Vergessenwerden“: gezielte Löschung einzelner Dokumente/Quellen
+     inklusive Cache-Invalidierung und Nachweis.
+6. **Tests und Nachweise:**
+   - Cross-Tenant-Testsuite (API, Query, Cache, Jobs, Objektspeicher) mit Ziel 0 Lecks.
+   - Audit-Integritätstest (Manipulationsversuch wird erkannt).
+   - Break-Glass-Ablauftest (Ablauf, Audit, Benachrichtigung).
+   - Restore-Test mit Mandanten- und Audit-Konsistenz.
+
+**Lieferobjekte:** RLS-/Mandanten-Härtung, Audit-Export & Integritätsprüfung, Break-Glass-Workflow,
+Lineage-API/-Ansicht, Retention-Jobs, Test-Suiten.
+
+**Akzeptanzkriterien:**
+
+- [ ] Cross-Tenant-Testsuite besteht mit 0 Lecks (API, Query, Cache, Objekte, Jobs).
+- [ ] Audit-Export enthält alle geforderten Ereignisse; Manipulation wird erkannt.
+- [ ] Break-Glass ist nur mit Freigabe und Zeitlimit möglich und vollständig auditiert.
+- [ ] Lineage-Nachweis für Stichproben (Zitat → Quelle → Pipeline-Version → ACL-Version)
+      ist vollständig.
+- [ ] Retention-Läufe löschen nachweislich und protokollieren Ergebnisse.
+
+**Abhängigkeiten/Risiken:** Mandantenfähigkeit verändert viele Pfade (DB, Cache, Index, S3) →
+gründliche Tests und schrittweise Aktivierung. Audit-Volumen kann stark wachsen → Partitionierung
+und Archivierung früh einplanen. Risiko: RLS-Lücken durch falsche Session-Kontexte →
+zentrale Kontextsetzung im Repository-Layer und Negativtests.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
