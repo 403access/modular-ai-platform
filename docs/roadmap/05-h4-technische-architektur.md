@@ -102,6 +102,33 @@ erschließen – ohne dass die Pipeline-Engine für jeden Quelltyp geändert wer
 per Spike geprüft. Risiko: uneinheitliche Delta-Fähigkeiten → Reconciliation-Scans und
 Fortschrittsberichte pro Quelle.
 
+## H4.3 – Modulare Pipeline-Engine
+
+**Ziel:** Eine deklarative, versionierte und reproduzierbare Ausführungsschicht für
+Verarbeitungsketten (Parsing → Chunking → Anreicherung → Embedding → Indexierung) schaffen.
+
+**Umfang:**
+
+- Pipeline-Spezifikation (`map/v1`) mit Schema, Beispiel und Knotentypen.
+- Validierung (Schema, Semantik, Policy, Kompatibilität) und Dry-Run mit Beispieldokumenten.
+- Ausführungsmodell: Job-Queue, Worker-Pools, Batches, Idempotenz, Retries, Dead-Letter.
+- Versionierung, Index-Generationen, Rollback, Backfill und Reindexierung.
+- Plugin-/Knoten-SDK, Ressourcenlimits und Telemetrie.
+
+**Lieferobjekt:** [Pipeline-Engine](../technische-architektur/03-pipeline-engine.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Pipeline ist als YAML/JSON vollständig beschreibbar und wird vor Veröffentlichung validiert.
+- [x] Veröffentlichte Versionen sind unveränderlich; Rollback und Reindexierung sind definiert.
+- [x] Jeder Knoten hat klare Ein-/Ausgaben, Fehlerverhalten und Telemetrie.
+- [x] Idempotenz und Wiederaufnahme sind über alle Stages hinweg sichergestellt.
+- [x] Die Engine bleibt unabhängig von konkreten Konnektoren, Index-Backends und Modellanbietern.
+
+**Abhängigkeiten/Risiken:** Die Engine nutzt die Job-Queue aus ADR-011; bei sehr hohen
+Durchsätzen kann ein optionaler Broker-Adapter nötig werden. Risiko: Zu viele Knotentypen im
+MVP → Fokus auf Parser, Chunker, Enricher, Embedder, Index-Writer.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -109,4 +136,5 @@ Fortschrittsberichte pro Quelle.
 - [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md)
 - [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
 - [Systemübersicht](../technische-architektur/01-systemuebersicht.md)
+- [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
