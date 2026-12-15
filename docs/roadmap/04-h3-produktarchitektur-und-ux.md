@@ -72,8 +72,39 @@ Plattform besteht, wie sie zusammenspielen und was davon in welcher Edition enth
 **Abhängigkeiten/Risiken:** Die Modulgrenzen werden in H4 in konkrete Komponenten und APIs
 übersetzt. Risiko: Zu breite Moduldefinition im MVP → Fähigkeitsmatrix priorisiert bewusst.
 
+## H3.2 – Rollen-, Mandanten- & Berechtigungskonzept
+
+**Ziel:** Rechtssichere und benutzerfreundliche Zugriffskontrolle: klare Rollen für Admins und
+Builder, strikte Mandantentrennung und eine fail-closed ACL-Erzwingung im Retrieval.
+
+**Umfang:**
+
+- Leitprinzipien: Least Privilege, Deny by Default, Funktionstrennung, Mandantenisolation,
+  Nachvollziehbarkeit.
+- Rollenmodell mit acht Rollen und Berechtigungsmatrix über alle Produktmodule.
+- Mandantenmodell für Single-Tenant- (MVP) und Multi-Tenant-Deployments (Enterprise).
+- ACL-Pipeline: Principals, Gruppenauflösung, Vererbung, Indexfelder, Query-Durchsetzung,
+  Fail-Closed-Verhalten und Löschpropagation.
+- Audit-Ereignisse, Aufbewahrung und Break-Glass-Zugriff.
+
+**Lieferobjekt:** [Rollen, Mandanten & Berechtigungen](../produktarchitektur/03-rollen-und-berechtigungen.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Rolle hat einen klaren Zweck und eine nachvollziehbare Rechteabgrenzung.
+- [x] ACL-Erzwingung ist als serverseitige Pflichtbedingung beschrieben (kein Client-Opt-in).
+- [x] Fehlende oder veraltete ACL-Informationen führen zum Ausblenden (Fail-Closed).
+- [x] Mandantenisolation ist auf Daten-, Policy- und Audit-Ebene beschrieben.
+- [x] Audit-Ereignisse und Break-Glass sind mit Aufbewahrung und Missbrauchsschutz definiert.
+
+**Abhängigkeiten/Risiken:** ACL-Qualität hängt von der Identitäts- und Gruppenauflösung aus
+AD/Entra ID ab (H6.2). Risiko: Gruppenexpansion bei großen Verzeichnissen → inkrementelle
+Berechnung und Caching der effektiven Principals; regelmäßige Re-Zertifizierung.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H2 – Discovery & Validierung](./03-h2-discovery-und-validierung.md)
+- [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md)
+- [Module & Fähigkeiten](../produktarchitektur/02-module-und-faehigkeiten.md)
 - [Projektübersicht](../intro.md)
