@@ -8,4 +8,78 @@ description: Sub-Level-Roadmap für H2 – Kundeninterviews, Konnektor-Inventar,
 
 # H2 – Discovery & Validierung
 
-> **Status:** Platzhalter. Die vollständige Sub-Level-Roadmap wird im Pull Request zu H2 ergänzt.
+| Merkmal | Ausprägung |
+| --- | --- |
+| **Phase** | 0 – Fundierung |
+| **Zeitfenster** | Wochen 1–8 |
+| **Abhängigkeiten** | H1 (Doku- und Strategiebasis) |
+| **Status** | Abgeschlossen (Dokumentations-PR H2) |
+| **PR-Titel** | `docs(h2): Discovery- und Validierungsartefakte` |
+
+## Ziel
+
+H2 reduziert die größten Unsicherheiten vor der Produktentwicklung: Wer hat das Problem wirklich,
+welche Quellen müssen zuerst angebunden werden, wie wird Qualität objektiv gemessen und wie
+sieht ein realistischer Pilot aus? Die Ergebnisse sind **Entscheidungsvorlagen** – sie ersetzen
+keine echten Kundeninterviews, sondern definieren, wie diese durchgeführt und ausgewertet werden.
+
+## Exit-Kriterien
+
+- Mindestens 12 leitfadengestützte Interviews mit Vertreter:innen der drei ICPs sind geführt und
+  nach dem Scoring-Modell ausgewertet.
+- Die Konnektor-Matrix priorisiert Quellen für MVP, Enterprise-Phase und „später/nicht“ –
+  inklusive ACL-, Delta- und API-Risiken.
+- Das Evaluationsframework definiert Datensätze, Metriken, Schwellenwerte und einen
+  reproduzierbaren Harness.
+- Ein Pilotierungsplan beschreibt Ablauf, Rollen, Datenschutz, Erfolgskriterien und Abbruchkriterien
+  für 6–8 Wochen Pilot.
+- Gate G0 kann mit den Ergebnissen entschieden werden.
+
+## Sub-Level-Roadmap
+
+| ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- |
+| **H2.1** | Kundeninterviews & Problemvalidierung | Interviewleitfaden, Hypothesen, Scoring, Synthese-Template | 12+ Interviews geplant; Leitfaden vermeidet Lösungs-Pitching; Datenschutzregeln definiert. | 4 PT | Abgeschlossen |
+| **H2.2** | Quellen- & Konnektor-Inventar für den DACH-Markt | Konnektor-Matrix mit Priorisierung, ACL-/Delta-Fähigkeiten und Risiken | Jeder Konnektor hat Priorität (MVP/V1/Später), Aufwandsschätzung und offene API-Fragen. | 4 PT | Abgeschlossen |
+| **H2.3** | Evaluations- & Benchmark-Framework | Metrikdefinition, Goldset-Struktur, Harness-Design, Report-Template | Retrieval, Antworttreue, Zitationen, ACL-Leaks, Latenz und Kosten sind messbar definiert. | 4 PT | Abgeschlossen |
+| **H2.4** | Pilotierungs- & Validierungsplan | Pilot-Steckbrief, Phasenplan, Rollen, Datenschutz, Erfolgs-/Abbruchkriterien | Ein 6–8-Wochen-Pilot ist ohne weitere Konzeptarbeit startfähig. | 3 PT | Abgeschlossen |
+
+## H2.1 – Kundeninterviews & Problemvalidierung
+
+**Ziel:** Prüfen, ob der identifizierte Rechercheaufwand in den Zielsegmenten schmerzhaft genug
+für Zahlungsbereitschaft und Change-Bereitschaft ist – und welche Quellen, Rollen und
+Bedenken in der Praxis dominieren.
+
+**Vorgehen:**
+
+1. **Hypothesen vorab festhalten** (in `docs/validierung/01-kundeninterviews.md`): Problem,
+   Datenzugriff, Berechtigungen, Zahlungsbereitschaft, Self-Hosting-Präferenz.
+2. **Rekrutierung:** 4–5 Interviews je ICP, gezielt auch kritische Stimmen (z. B.
+   Datenschutz, IT-Betrieb), keine ausschließlich affine Wunschkunden.
+3. **Probleminterview (45 min):** Vergangene konkrete Suchsituationen, aktuelle Workarounds,
+   gescheiterte Lösungen, Entscheidungswege, Budgetverantwortung. Keine Produktdemo, kein
+   Pitch in den ersten 35 Minuten.
+4. **Auswertung:** Kodierung nach Problemhäufigkeit, Schwere, Zahlungsbereitschaft und
+   Datenreife; wörtliche Zitate (anonymisiert) als Evidenz.
+5. **Entscheidung:** Go/No-Go für ICP-Fokus, Anpassung der Positionierung oder Pivot-Hypothese.
+
+**Lieferobjekte:** [Kundeninterviews & Problemvalidierung](../validierung/01-kundeninterviews.md)
+(`docs/validierung/01-kundeninterviews.md`).
+
+**Akzeptanzkriterien:**
+
+- [x] Hypothesen und Abbruchkriterien sind vor der ersten Interviewwelle festgelegt.
+- [x] Der Leitfaden enthält keine Suggestivfragen zur Lösung.
+- [x] Einwilligung, Anonymisierung und Aufbewahrung von Notizen sind geregelt.
+- [x] Ein Scoring-Modell macht Priorisierung zwischen Segmenten nachvollziehbar.
+
+**Abhängigkeiten/Risiken:** Zugang zu Interviewpartner:innen (≥ 12) ist der kritische Pfad.
+Risiko: Freundliche Antworten ohne Kaufabsicht → durch konkrete Budgetfragen und die Bitte um
+Pilot-LOI (H2.4) adressiert.
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H1 – Fundament, Strategie & Positionierung](./02-h1-fundament-und-strategie.md)
+- [Projektüberblick](../intro.md)
+- [Risiken & Annahmen](../projektueberblick/05-risiken-und-annahmen.md)
