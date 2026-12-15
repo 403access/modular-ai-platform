@@ -195,15 +195,65 @@ unabhängige Prüfung nachweisen, dass die Sicherheitsversprechen der Plattform 
 Architektur-/Policy-Änderungen erfordern (Puffer in H6.5). Risiko: Neue Abhängigkeiten
 umgehen das Lizenz-Gate → CI erzwingt Prüfung; Dependabot-/Renovate-Updates mit Review.
 
+## H7.5 – Backup, Restore, Upgrade- & Disaster-Recovery-Konzept
+
+**Ziel:** Datenverlust und längere Ausfälle verhindern: belastbare Backups, geübte Restores,
+kontrollierte Upgrades mit Rollback und ein dokumentiertes Disaster-Recovery-Verfahren.
+
+**Umfang:**
+
+- **Backup-Strategie:** 3-2-1-Prinzip, Verschlüsselung, Unveränderlichkeit/Object-Lock
+  (Enterprise), getrennte Schlüssel/Zugriffe, Aufbewahrung und Löschung.
+- **Sicherungsobjekte und Konsistenz:** PostgreSQL (Basisbackup + WAL/PITR), Objektspeicher
+  (Versionierung/Replikation), Index-Snapshots bzw. Reindex-Pfad, Konfiguration/Specs,
+  Secrets (getrennt), Audit-Log.
+- **Restore-Verfahren:** vollständiger Restore, punktueller PITR, mandantenbezogener Restore,
+  Datei-/Dokument-Restore, Index-Reindex; Verifikation mit ACL-/Smoke-Tests.
+- **DR-Konzept:** Szenarien (Datenverlust, korrupte Daten, Verlust einer Zone/Region,
+  Ransomware/Kompromittierung), RPO/RTO je Topologie, Wiederanlaufreihenfolge, Kommunikation.
+- **Upgrade-/Rollback-Konzept:** Pre-Upgrade-Checks, Migrationsstrategie (expand/contract),
+  Canary/Staging, Rollback-Kriterien, Datenbank-Rollback-Grenzen, Nachweise.
+- **Übungen und Nachweise:** Restore-Test vor G1, danach quartalsweise (Enterprise); DR-Test
+  mindestens jährlich; Protokolle mit Dauer, Datenstand und Abweichungen.
+
+**Lieferobjekt:** [Backup, Restore, Upgrade & Disaster Recovery](../betrieb/05-backup-und-dr.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Backup-Objekte, Frequenzen, Aufbewahrung, Verschlüsselung und Zugriff sind definiert.
+- [x] RPO/RTO sind je Topologie benannt und mit Testverfahren hinterlegt.
+- [x] Restore- und Upgrade-Runbooks sind Schritt für Schritt ausführbar.
+- [x] DR-Szenarien und Wiederanlaufreihenfolge sind beschrieben.
+- [x] Nachweis- und Übungsplan ist festgelegt.
+
+**Abhängigkeiten/Risiken:** Ein Restore-Test ist nur aussagekräftig, wenn er in einer
+getrennten Umgebung durchgeführt wird und ACL-/Mandantenkonsistenz prüft. Risiko: Backups
+werden verschlüsselt, aber Schlüssel gehen verloren → Schlüsselverwaltung/Hinterlegung regeln.
+Bei großen Datenbeständen dauert ein vollständiger Index-Rebuild Stunden → Reindex als
+DR-Pfad realistisch dimensionieren.
+
+## Exit-Kriterien H7
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| Referenztopologien und Kapazitätsmodell | [Deployment-Topologien](../betrieb/01-deployment-topologien.md) | [x] |
+| SRE-Betriebsmodell und Runbooks RB-01–RB-10 | [SRE & Runbooks](../betrieb/02-sre-und-runbooks.md) | [x] |
+| DSGVO-/AVV-/TIA-/AI-Act-Paket | [DSGVO & Compliance](../betrieb/03-dsgvo-und-compliance.md) | [x] |
+| Hardening, Pen-Test-Prozess, Supply Chain | [Security-Hardening](../betrieb/04-security-hardening.md) | [x] |
+| Backup, Restore, Upgrade und DR | [Backup & DR](../betrieb/05-backup-und-dr.md) | [x] |
+| Betriebsübergabe an Kunden/Partner | Checklisten inkl. Übergabeprotokoll | [x] |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H4 – Technische Architektur & ADRs](./05-h4-technische-architektur.md)
 - [H6 – Enterprise-Konnektoren & Governance](./07-h6-enterprise-und-governance.md)
+- [H8 – Go-to-Market, Förderung & Skalierung](./09-h8-gtm-und-skalierung.md)
 - [Self-Hosting & Betrieb](../technische-architektur/07-self-hosting-und-betrieb.md)
 - [Deployment-Topologien](../betrieb/01-deployment-topologien.md)
 - [SRE & Runbooks](../betrieb/02-sre-und-runbooks.md)
 - [DSGVO & Compliance-Paket](../betrieb/03-dsgvo-und-compliance.md)
 - [Security-Hardening & Pen-Test](../betrieb/04-security-hardening.md)
+- [Backup, Restore & DR](../betrieb/05-backup-und-dr.md)
 - [Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md)
 - [Sicherheit & DSGVO](../technische-architektur/08-sicherheit-und-dsgvo.md)
