@@ -129,6 +129,34 @@ Abnahmeszenarien für den MVP testbar sind.
 implementiert und in Usability-Tests mit 3–5 Personen validiert. Risiko: Zu viele Optionen im
 MVP → Progressive Disclosure und Templates für Einsteiger.
 
+## H3.4 – Editions-, Open-Core- & Packaging-Modell
+
+**Ziel:** Eine klare, faire und wirtschaftlich tragfähige Grenze zwischen offenem Kern und
+kommerziellen Angeboten definieren – als Vertrauensbasis für Community, Kunden und Partner.
+
+**Umfang:**
+
+- Open-Core-Philosophie und Lizenzstrategie (Apache-2.0-Kern, kommerzielle Enterprise-Module,
+  getrennte Prozesse/Dienste, keine AGPL im Kern).
+- Drei Editions: Community, Enterprise, Partner/OEM sowie optionaler Managed Service.
+- Preishypothesen und Value Metric für Self-Hosting.
+- Packaging-Guardrails (keine künstlichen Kernlimits, keine nachträgliche Entfernung von
+  Kernfunktionen, Upgrade ohne Neuindexierung).
+- Beitrags-, Marken- und Security-Disclosure-Regeln.
+
+**Lieferobjekt:** [Editions, Open-Core & Packaging](../produktarchitektur/05-editions-und-packaging.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Edition hat eine klare Zielgruppe, einen Umfang und eine Upgrade-Perspektive.
+- [x] Die Grenze zwischen Kern und Enterprise ist fachlich begründet, nicht willkürlich.
+- [x] Lizenzen und Beitragsmodell (DCO/CLA) sind beschrieben.
+- [x] Preishypothesen nennen Value Metric und offene Validierungsfragen.
+
+**Abhängigkeiten/Risiken:** Die finale Lizenzwahl wird in ADR-014 (H4.1) formalisiert und ist
+vor dem ersten öffentlichen Release juristisch zu prüfen. Risiko: Open-Core-Kannibalisierung
+(R-07) → Enterprise-Wert klar an Organisationsthemen (ACL-Sync, Audit, Support, HA) knüpfen.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
