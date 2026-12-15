@@ -193,7 +193,7 @@ zwischen MVP- und Enterprise-Zielen; keine stillen Absenkungen.
 | Fünf User Journeys mit Abnahmeszenarien | `docs/produktarchitektur/04-user-journeys.md` | [x] |
 | Editions- und Open-Core-Modell | `docs/produktarchitektur/05-editions-und-packaging.md` | [x] |
 | NFR-Katalog mit Zielwerten und Gates | `docs/produktarchitektur/06-nfr-und-qualitaetsziele.md` | [x] |
-| Verzahnung mit H4 (Technik) vorbereitet | Offene ADR-Punkte in H4.1 | [ ] (mit H4) |
+| Verzahnung mit H4 (Technik) | [Systemübersicht](../technische-architektur/01-systemuebersicht.md), [ADRs](../technische-architektur/10-architekturentscheidungen.md) | [x] |
 
 ## Verwandte Dokumente
 

@@ -99,7 +99,7 @@ flowchart TB
 | [High-Level-Roadmap](./roadmap/01-high-level-roadmap.md) | Acht Initiativen (H1–H8), Phasen, Meilensteine, Abhängigkeiten | In Ausarbeitung (H1) |
 | Sub-Level-Roadmaps | Je High-Level-Item eine Seite mit Sub-Tasks, Lieferobjekten und Exit-Kriterien | H1–H8 |
 | [Produktarchitektur](./produktarchitektur/01-produktarchitektur.md) | Module, Rollen, Journeys, Editions, nicht-funktionale Anforderungen | Verfügbar (H3) |
-| Technische Architektur | Systemübersicht, Konnektoren, Pipeline, Index, KI-Gateway, APIs, Self-Hosting, ADRs | Folgt in H4 |
+| [Technische Architektur](./technische-architektur/01-systemuebersicht.md) | Systemübersicht, Konnektoren, Pipeline, Index, KI-Gateway, APIs, Self-Hosting, ADRs | Verfügbar (H4) |
 | [Validierung](./validierung/01-kundeninterviews.md) | Interviewleitfaden, Konnektor-Matrix, Evaluationsframework, Pilotierungsplan | Verfügbar (H2) |
 | Betrieb & Compliance | Deployment-Topologien, Runbooks, DSGVO-Paket, Hardening, Backup/DR | Folgt in H7 |
 | Go-to-Market & Förderung | Open-Core-Community, Partnerprogramm, Pricing, Anträge, Launch | Folgt in H8 |
@@ -109,7 +109,8 @@ flowchart TB
 1. [Problem, Vision und Leitprinzipien](./projektueberblick/01-problem-und-vision.md) lesen.
 2. Die [High-Level-Roadmap](./roadmap/01-high-level-roadmap.md) und die zugehörigen
    Sub-Roadmaps durchgehen.
-3. Für die Produkt- und Technikperspektive die später folgenden Architekturdokumente und
-   [Architekturentscheidungen](./roadmap/05-h4-technische-architektur.md) heranziehen.
+3. Für die Produkt- und Technikperspektive die [Produktarchitektur](./produktarchitektur/01-produktarchitektur.md),
+   die [Systemübersicht](./technische-architektur/01-systemuebersicht.md) und die
+   [Architekturentscheidungen](./technische-architektur/10-architekturentscheidungen.md) heranziehen.
 4. Für die Zusammenarbeit den [Doku-Standards & Mitarbeitsleitfaden](./mitarbeit/01-doku-standards.md)
    beachten.

@@ -59,5 +59,5 @@ Risikowert = W × A. Schwellenwerte: ≥ 15 kritisch, 8–14 hoch, 4–7 mittel,
 
 - [Projektüberblick](../intro.md)
 - [Förderstrategie Google](./04-foerderstrategie-google.md)
-- Architekturentscheidungen (folgt im Rahmen von H4)
+- [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
 - [High-Level-Roadmap](../roadmap/01-high-level-roadmap.md)

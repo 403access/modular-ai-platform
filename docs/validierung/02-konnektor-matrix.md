@@ -95,8 +95,8 @@ Jeder Konnektor implementiert unabhängig von der Quelle denselben Vertrag:
 - `fetch_acl` / `sync_principals` (Berechtigungen und Gruppen liefern)
 - `healthcheck` (Erreichbarkeit, Rate-Limits, Kontingente)
 
-Die technische Ausgestaltung folgt in „Konnektoren & Ingestion“ (H4.2, erscheint mit dem
-Technik-Architektur-PR).
+Die technische Ausgestaltung steht in
+[Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md) (H4.2).
 
 ## Verwandte Dokumente
 

@@ -67,5 +67,5 @@ Produkt, Code oder Ausschreibungen üblich ist.
 ## Verwandte Dokumente
 
 - [Projektübersicht](../intro.md)
-- Technische Architektur – Systemübersicht (folgt im Rahmen von H4)
+- [Technische Architektur – Systemübersicht](../technische-architektur/01-systemuebersicht.md)
 - [Doku-Standards & Mitarbeitsleitfaden](../mitarbeit/01-doku-standards.md)

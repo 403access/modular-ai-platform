@@ -141,4 +141,4 @@ Die Produktarchitektur trennt strikt zwischen Steuerungsebene (Control Plane) un
 - [User Journeys](./04-user-journeys.md)
 - [Editions & Packaging](./05-editions-und-packaging.md)
 - [Nicht-funktionale Anforderungen](./06-nfr-und-qualitaetsziele.md)
-- Technische Architektur – Systemübersicht (folgt im Rahmen von H4)
+- [Technische Architektur – Systemübersicht](../technische-architektur/01-systemuebersicht.md)

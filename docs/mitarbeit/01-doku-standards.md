@@ -151,8 +151,9 @@ Ein Sub-Task ist abgeschlossen, wenn:
 
 ## 6. Architekturentscheidungen (ADRs)
 
-Architekturentscheidungen werden unter `docs/technische-architektur/` (folgt im Rahmen von H4)
-als nummerierte ADRs geführt (`ADR-001`, `ADR-002`, …).
+Architekturentscheidungen werden in
+[Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md) als
+nummerierte ADRs geführt (`ADR-001`, `ADR-002`, …).
 
 Ein neues ADR enthält mindestens:
 
@@ -209,4 +210,4 @@ Zusätzlich prüft ein Review:
 - [High-Level-Roadmap](../roadmap/01-high-level-roadmap.md)
 - [H1 – Fundament, Strategie & Positionierung](../roadmap/02-h1-fundament-und-strategie.md)
 - [Glossar](../projektueberblick/06-glossar.md)
-- Architekturentscheidungen (folgt im Rahmen von H4)
+- [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)

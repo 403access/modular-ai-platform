@@ -8,4 +8,77 @@ description: Sub-Level-Roadmap für H4 – Systemarchitektur, Konnektoren, Pipel
 
 # H4 – Technische Architektur & ADRs
 
-> **Status:** Platzhalter. Die vollständige Sub-Level-Roadmap wird im Pull Request zu H4 ergänzt.
+| Merkmal | Ausprägung |
+| --- | --- |
+| **Phase** | 0 – Fundierung |
+| **Zeitfenster** | Wochen 3–8 |
+| **Abhängigkeiten** | H1, H2 (laufend), H3 |
+| **Status** | Abgeschlossen (Dokumentations-PR H4) |
+| **PR-Titel** | `docs(h4): Technische Architektur und ADRs` |
+
+## Ziel
+
+H4 beschreibt, wie die Modular AI Platform technisch aufgebaut ist: Systemkontext und
+Container, Konnektor- und Ingestion-Layer, deklarative Pipeline-Engine, Hybrid-Index und
+Retrieval, KI-Gateway mit PII-Schutz, Datenmodell und APIs, Self-Hosting, Sicherheit,
+Observability und die zugehörigen Architekturentscheidungen (ADRs).
+
+## Exit-Kriterien
+
+- Systemübersicht mit Kontext-, Container- und Vertrauensgrenzen ist dokumentiert.
+- Jede Kernschicht (Konnektoren, Pipeline, Index/Retrieval, Gateway/Governance, Betrieb) hat
+  ein technisches Architekturdokument mit Verträgen, Datenflüssen und Fehlermodi.
+- Datenmodell (ER) und API-Verträge (REST/Streaming/Events) sind definiert.
+- 15 ADRs dokumentieren die zentralen Entscheidungen mit Alternativen und Konsequenzen.
+- Sicherheits-/DSGVO-Konzept, Self-Hosting-Topologien und Observability-/Evaluationskonzept
+  sind konsistent mit den NFRs aus H3.5.
+
+## Sub-Level-Roadmap
+
+| ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- |
+| **H4.1** | Systemkontext, Systemübersicht & Architekturentscheidungen | Systemübersicht, Container-Diagramm, ADR-001–ADR-015 | Jede Komponente, Vertrauensgrenze und Technologieentscheidung ist begründet. | 4 PT | Abgeschlossen |
+| **H4.2** | Konnektor- & Ingestion-Layer | Connector-SDK-Vertrag, Sync-/ACL-/Delta-Fluss, Parser-Adapter, Fehlertaxonomie | Ein neuer Konnektor ist ohne Eingriff in die Pipeline-Engine ergänzbar; ACL-/Löschpfad ist definiert. | 4 PT | Abgeschlossen |
+| **H4.3** | Modulare Pipeline-Engine | Pipeline-Spec, Knotentypen, Ausführungsmodell, Idempotenz, Dry-Run, Versionierung | Jede Pipeline ist als YAML spezifizierbar, versionierbar und reproduzierbar ausführbar. | 4 PT | Abgeschlossen |
+| **H4.4** | Indexierungs- & Retrieval-Layer | Indexprofile, Hybrid-Retrieval, ACL-Filter, Reranking, Zitationsbildung, Query-Router | Suche ist mehrsprachig, hybrid, ACL-konform und liefert prüfbare Zitate; Konsistenz-/Löschpfad beschrieben. | 5 PT | Abgeschlossen |
+| **H4.5** | KI-Gateway & Governance-Layer | Gateway-Architektur (LiteLLM), Presidio-Fluss, Modell-Policies, Budgets, Caching, Guardrails | Kein Modellaufruf umgeht das Gateway; externe Routen sind policy- und PII-geschützt. | 4 PT | Abgeschlossen |
+| **H4.6** | Datenmodell & API-Verträge | ER-Modell, Kernentitäten, REST-/Streaming-APIs, Event-Schema, Fehler-/Idempotenzregeln | Entitäten und APIs sind konsistent mit H3 und den Komponenten; ACL-/Mandantenschutz ist Teil der Verträge. | 4 PT | Abgeschlossen |
+| **H4.7** | Self-Hosting, Sicherheit, Observability & Evaluation | Deployment-Topologien, Bedrohungsmodell, DSGVO-Konzept, Telemetrie-/Eval-Architektur | Betrieb ohne US-Cloud ist möglich; Sicherheits-/Compliance-/Observability-Anforderungen sind abgedeckt. | 5 PT | Abgeschlossen |
+
+## H4.1 – Systemkontext, Systemübersicht & Architekturentscheidungen
+
+**Ziel:** Ein gemeinsames technisches Lagebild schaffen: Welche Komponenten gibt es, wo laufen
+sie, welche Daten fließen wohin, welche Vertrauensgrenzen gelten und welche Entscheidungen
+liegen zugrunde?
+
+**Umfang:**
+
+- Systemkontext (Nutzer, Quellsysteme, Identitätsprovider, Modellanbieter, Observability).
+- Container-/Komponentenübersicht mit Verantwortlichkeiten, Technologie-Stack und Ports.
+- Datenflüsse für Ingestion und Query (Sequenzdiagramme).
+- Vertrauenszonen und Netzwerkgrenzen.
+- 15 ADRs (ADR-001 bis ADR-015) zu Backend-Stack, Datenhaltung, Indexprofilen, ACL-Erzwingung,
+  AI-Gateway, PII-Schutz, EU-Routing, Deployment, Job-Queue, Zitatvertrag, Telemetrie,
+  Lizenzierung und Parser-Adaptern.
+
+**Lieferobjekte:** [Systemübersicht](../technische-architektur/01-systemuebersicht.md),
+[Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Kontext- und Container-Diagramm sind konsistent mit der Produktarchitektur (H3.1).
+- [x] Jede Komponente hat eine klare Verantwortung und Schnittstelle.
+- [x] Jede ADR nennt Kontext, Entscheidung, Alternativen und Konsequenzen.
+- [x] Offene oder vorgeschlagene Entscheidungen (z. B. Lizenz) sind als solche markiert.
+
+**Abhängigkeiten/Risiken:** Die Entscheidungen sind für die Dokumentationsbasis „akzeptiert“
+und werden in H5/H7 anhand von Prototypen und Lasttests überprüft; Änderungen erfordern ein
+neues oder ersetzendes ADR.
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H3 – Produktarchitektur & UX-Konzept](./04-h3-produktarchitektur-und-ux.md)
+- [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md)
+- [Systemübersicht](../technische-architektur/01-systemuebersicht.md)
+- [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
