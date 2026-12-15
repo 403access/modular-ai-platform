@@ -28,29 +28,33 @@ Retrieval/Antwort (H4.4), Modell-Policies (H4.5), Rechteprüfung zur Query-Zeit 
 
 ## 2. Connector-SDK-Vertrag
 
-Jeder Konnektor ist ein Python-Paket, das ein oder mehrere Protokolle implementiert und über
-den `ConnectorRegistry`-Mechanismus geladen wird (Entry Point oder Plugin-Verzeichnis).
-Die Runtime stellt Kontextobjekte für Secrets, HTTP/SMB-Clients, Rate-Limiter, Checkpoints
-und Telemetrie bereit.
+Jeder Konnektor ist ein TypeScript-Paket, das das `Connector`-Protokoll aus
+`@map/connector-sdk` implementiert und über die `ConnectorRegistry` geladen wird
+(Workspace-Paket oder Plugin-Verzeichnis). Die Runtime stellt Kontextobjekte für Secrets,
+HTTP/SMB-Clients, Rate-Limiter, Checkpoints und Telemetrie bereit (ADR-016).
 
-```python
-from typing import AsyncIterator, Protocol
+```ts
+import type { Connector } from '@map/connector-sdk';
+import { z } from 'zod';
 
-class Connector(Protocol):
-    connector_type: str          # z. B. "smb", "m365", "web", "s3", "docuware"
-    config_schema: type[BaseModel]
+const SmbConfigSchema = z.object({ share: z.string().min(1), path: z.string().default('/') });
 
-    async def validate_config(self, ctx: ConnectorContext) -> ValidationResult: ...
-    async def healthcheck(self, ctx: ConnectorContext) -> HealthResult: ...
-    async def discover(self, ctx: SyncContext) -> AsyncIterator[SourceContainer]: ...
-
-    async def sync(
-        self, ctx: SyncContext, cursor: Cursor | None
-    ) -> AsyncIterator[ChangeEvent]: ...
-
-    async def fetch(self, ctx: SyncContext, ref: DocumentRef) -> FetchedDocument: ...
-    async def fetch_acl(self, ctx: SyncContext, ref: DocumentRef) -> AclSnapshot: ...
-    async def sync_principals(self, ctx: SyncContext) -> AsyncIterator[PrincipalRecord]: ...
+export const smbConnector: Connector = {
+  connectorType: 'smb',
+  configSchema: SmbConfigSchema,
+  capabilities: { acl: true, delta: true, principals: false },
+  validateConfig: (config) => {
+    const parsed = SmbConfigSchema.safeParse(config);
+    return parsed.success
+      ? { ok: true, issues: [] }
+      : { ok: false, issues: parsed.error.issues.map((issue) => issue.message) };
+  },
+  async healthcheck(ctx) { /* Verbindung, Rechte, Version prüfen */ },
+  async *discover(ctx) { /* Shares/Unterpfade liefern */ },
+  async *sync(ctx, cursor) { /* ChangeEvents seit Cursor liefern */ },
+  async fetch(ctx, ref) { /* Rohdokument + Metadaten abrufen */ },
+  async fetchAcl(ctx, ref) { /* AclSnapshot liefern (fail-closed) */ },
+};
 ```
 
 ### 2.1 Lebenszyklus-Methoden
@@ -67,7 +71,7 @@ class Connector(Protocol):
 
 ### 2.2 Config-Schema und Validierung
 
-- Jeder Konnektor definiert ein Pydantic-Schema; die Studio-UI generiert daraus das Formular
+- Jeder Konnektor definiert ein Zod-Schema; die Studio-UI generiert daraus das Formular
   und zeigt eine YAML-Vorschau.
 - Secrets werden **nie** im Config-Objekt gespeichert, sondern als `secret_ref` referenziert
   und vom Secret-Provider zur Laufzeit aufgelöst.
@@ -76,8 +80,9 @@ class Connector(Protocol):
 
 ### 2.3 Plugin-Paketierung und Contract-Tests
 
-- Konnektoren liegen als eigene Python-Pakete (`map-connector-<type>`) mit SemVer und
-  Kompatibilitätsangabe zur SDK-Version vor.
+- Konnektoren liegen als eigene TypeScript-Pakete (`@map/connector-<type>`) mit SemVer und
+  Kompatibilitätsangabe zur SDK-Version vor; die Registry und der SDK-Vertrag sind in H5.1
+  als `packages/connector-sdk` angelegt.
 - Enterprise-Konnektoren können als separate Container/Images ausgeliefert werden, um die
   Apache-2.0-Kernlizenz nicht zu vermischen (ADR-014).
 - Jeder Konnektor muss eine gemeinsame Contract-Test-Suite bestehen: Config-Validierung,

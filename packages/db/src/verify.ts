@@ -1,0 +1,70 @@
+import { eq } from 'drizzle-orm';
+import postgres from 'postgres';
+import { createDb, DEFAULT_DATABASE_URL, databaseUrl } from './client';
+import { tenants } from './schema';
+
+const url = databaseUrl();
+
+async function main(): Promise<void> {
+  const probe = postgres(url, { max: 1, connect_timeout: 5, onnotice: () => {} });
+  let extensionCount = 0;
+  let tenantsTable: string | null = null;
+  try {
+    const extensionRows = await probe<Array<{ count: number }>>`
+      select count(*)::int as count from pg_extension where extname = 'vector'
+    `;
+    extensionCount = extensionRows[0]?.count ?? 0;
+    const tableRows = await probe<Array<{ table: string | null }>>`
+      select to_regclass('public.tenants')::text as table
+    `;
+    tenantsTable = tableRows[0]?.table ?? null;
+  } finally {
+    await probe.end({ timeout: 2 });
+  }
+
+  if (extensionCount !== 1 || tenantsTable !== 'tenants') {
+    throw new Error(
+      `Schema verification failed (vector extension count=${extensionCount}, tenants table=${tenantsTable ?? 'missing'})`,
+    );
+  }
+
+  const { db, close } = createDb(url);
+  const slug = `verify-${Date.now()}`;
+  try {
+    const [inserted] = await db
+      .insert(tenants)
+      .values({ slug, name: 'Schema verification tenant', edition: 'community' })
+      .returning();
+    if (inserted === undefined) {
+      throw new Error('Insert into tenants returned no row');
+    }
+    const [selected] = await db.select().from(tenants).where(eq(tenants.id, inserted.id));
+    if (selected?.slug !== slug) {
+      throw new Error('Select from tenants did not return the inserted row');
+    }
+    await db.delete(tenants).where(eq(tenants.id, inserted.id));
+  } finally {
+    await close();
+  }
+
+  console.log(
+    JSON.stringify(
+      {
+        status: 'ok',
+        database: url === DEFAULT_DATABASE_URL ? 'default-local' : 'configured',
+        pgvector: true,
+        tenantsTable: true,
+        crud: 'ok',
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error('Database verification failed:', error instanceof Error ? error.message : error);
+  process.exit(1);
+}

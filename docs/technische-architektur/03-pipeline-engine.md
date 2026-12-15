@@ -224,14 +224,17 @@ stateDiagram-v2
 
 ## 6. Plugin-/Knoten-SDK
 
-```python
-class PipelineNode(Protocol):
-    type: str
-    config_model: type[BaseModel]
-    input_types: set[str]
-    output_types: set[str]
+```ts
+import type { PipelineNodeHandler } from '@map/pipeline';
 
-    async def run(self, ctx: NodeContext, inputs: NodeInputs) -> NodeOutputs: ...
+export const parserNode: PipelineNodeHandler = {
+  type: 'parser',
+  description: 'Docling/Tika-Adapter: normalisiertes Dokument mit Seiten, Blöcken und Tabellen',
+  async execute(ctx, node, input) {
+    // input: Rohdokument-Referenz; ruft den Parser-Sidecar über einen JSON-Vertrag auf.
+    return { document: await ctx.parsers.parse(node.config, input) };
+  },
+};
 ```
 
 Regeln für Knoten:

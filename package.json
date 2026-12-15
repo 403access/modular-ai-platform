@@ -1,47 +1,71 @@
 {
-  "name": "modular-ai-platform-docs",
+  "name": "modular-ai-platform",
   "version": "0.1.0",
   "private": true,
-  "description": "Docusaurus-Dokumentation für die Modular AI Platform – souveräne Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage für Europa.",
+  "license": "Apache-2.0",
+  "description": "Modular AI Platform – souveräner Builder für Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage im europäischen Raum.",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "docusaurus": "docusaurus",
-    "start": "docusaurus start",
-    "build": "docusaurus build",
-    "clear": "docusaurus clear",
-    "serve": "docusaurus serve",
-    "typecheck": "tsc --noEmit"
+    "dev": "turbo run dev",
+    "dev:infra": "docker compose -f deploy/compose/docker-compose.yml up -d --wait postgres redis object-store mock-llm litellm",
+    "dev:stack": "bun run dev:infra && bun run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.scripts.json",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "bun run lint && bun run typecheck && bun run test",
+    "eval:smoke": "bun run packages/eval-harness/src/cli.ts run --suite g0-smoke",
+    "eval:leaky": "bun run packages/eval-harness/src/cli.ts run --suite g4-acl-smoke --target fixture-leaky",
+    "db:generate": "bun run --cwd packages/db db:generate",
+    "db:migrate": "bun run --cwd packages/db db:migrate",
+    "db:reset": "bun run --cwd packages/db db:reset",
+    "db:verify": "bun run --cwd packages/db db:verify",
+    "security:secret-scan": "bun run scripts/secret-scan.ts",
+    "security:license": "bun run scripts/license-check.ts",
+    "security:dco": "bun run scripts/check-dco.ts",
+    "up": "docker compose -f deploy/compose/docker-compose.yml up -d --build --wait",
+    "down": "docker compose -f deploy/compose/docker-compose.yml down",
+    "compose:config": "docker compose -f deploy/compose/docker-compose.yml config -q",
+    "docs:dev": "docusaurus start",
+    "docs:build": "docusaurus build",
+    "docs:serve": "docusaurus serve",
+    "docs:clear": "docusaurus clear",
+    "docs:typecheck": "tsc --noEmit -p tsconfig.docs.json"
   },
-  "dependencies": {
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@docusaurus/core": "3.10.2",
     "@docusaurus/faster": "3.10.2",
+    "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@docusaurus/theme-mermaid": "3.10.2",
+    "@docusaurus/tsconfig": "3.10.2",
+    "@docusaurus/types": "3.10.2",
     "@mdx-js/react": "^3.0.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "clsx": "^2.0.0",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
-  },
-  "devDependencies": {
-    "@docusaurus/module-type-aliases": "3.10.2",
-    "@docusaurus/tsconfig": "3.10.2",
-    "@docusaurus/types": "3.10.2",
-    "@types/react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "turbo": "^2.11.15",
     "typescript": "~6.0.2"
   },
-  "browserslist": {
-    "production": [
-      ">0.5%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 3 chrome version",
-      "last 3 firefox version",
-      "last 5 safari version"
-    ]
-  },
+  "trustedDependencies": [
+    "@biomejs/biome",
+    "@swc/core",
+    "core-js",
+    "esbuild",
+    "sharp"
+  ],
   "engines": {
-    "node": ">=20.0"
+    "bun": ">=1.4.0"
   }
 }
