@@ -120,6 +120,47 @@ Ernstfall funktionieren.
 werden. Risiko: Kleines Team mit On-Call-Belastung → klare Eskalation, Bereitschaftsregelung
 und Automatisierung wiederkehrender Aufgaben.
 
+## H7.3 – DSGVO-/AVV-/TIA-Paket & EU-AI-Act-Einordnung
+
+**Ziel:** Ein prüffähiges Compliance-Paket erstellen, mit dem Datenschutzbeauftragte,
+Rechtsabteilungen und Einkauf die Plattform bewerten und Verträge verhandeln können – ohne
+dass für jeden Kunden bei Null begonnen wird.
+
+**Umfang:**
+
+- **Rollen- und Datenlandkarte:** Verantwortlichkeiten je Betriebsmodell (On-Prem, Managed
+  Service, externe Modellroute), Datenkategorien und Verarbeitungszwecke.
+- **AVV-/DPA-Bausteine:** Struktur und Mindestinhalte nach Art. 28 DSGVO, Unterauftrags-
+  verhältnisse, Kontrollrechte, Löschung/Rückgabe.
+- **TOMs-Matrix:** konkrete technische und organisatorische Maßnahmen nach Art. 32 DSGVO,
+  abgebildet auf Architektur und Betrieb.
+- **Subprozessoren-Vorlage:** Liste, Änderungsprozess, Widerspruchsrecht.
+- **Drittlandtransfer & TIA:** Entscheidungsbaum, Standardvertragsklauseln, TIA-Checkliste,
+  EU-first-Defaults, Umgang mit CLOUD-Act-Risiken.
+- **DSFA-Prüfung:** Screening-Fragen und Bausteine für die Folgenabschätzung.
+- **Betroffenenrechte & Löschung:** Verfahren für Auskunft, Löschung, Berichtigung,
+  Einschränkung, Portabilität und Nachweisführung.
+- **Meldeprozess:** Unterstützung der 72-Stunden-Meldepflicht, Kundenkommunikation.
+- **EU-AI-Act-Einordnung:** Risikoklassen, Transparenzpflichten, menschliche Aufsicht,
+  Kundenpflichten bei Hochrisiko-Anwendungen.
+- **Nachweiskalender:** Welche Nachweise (Tests, Reports, Übungen) in welchem Intervall
+  aktualisiert werden.
+
+**Lieferobjekt:** [DSGVO-, AVV- & Compliance-Paket](../betrieb/03-dsgvo-und-compliance.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Betriebskonstellation ist rollenklar beschrieben.
+- [x] AVV-/TOMs-Bausteine sind strukturiert und mit technischen Maßnahmen hinterlegt.
+- [x] TIA-/DSFA-Prüfpfade und Lösch-/Betroffenenrechtsverfahren sind dokumentiert.
+- [x] AI-Act-Einordnung und Transparenzpflichten sind beschrieben.
+- [x] Offene Rechtsprüfungspunkte sind ausdrücklich markiert; keine Rechtsberatung.
+
+**Abhängigkeiten/Risiken:** Die rechtliche Endprüfung (AVV, TOMs, TIA, AI Act) muss durch
+qualifizierte Rechtsberatung erfolgen; das Dokument liefert die fachliche Grundlage. Externe
+Modellrouten und Managed-Service-Szenarien erfordern zusätzliche Subprozessoren- und
+Transferprüfungen.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -128,4 +169,6 @@ und Automatisierung wiederkehrender Aufgaben.
 - [Self-Hosting & Betrieb](../technische-architektur/07-self-hosting-und-betrieb.md)
 - [Deployment-Topologien](../betrieb/01-deployment-topologien.md)
 - [SRE & Runbooks](../betrieb/02-sre-und-runbooks.md)
+- [DSGVO & Compliance-Paket](../betrieb/03-dsgvo-und-compliance.md)
 - [Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md)
+- [Sicherheit & DSGVO](../technische-architektur/08-sicherheit-und-dsgvo.md)
