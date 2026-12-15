@@ -159,6 +159,35 @@ effektiver Principals pro Nutzer/Session; Qdrant/OpenSearch-Adapter werden erst 
 Enterprise-Profil implementiert und getestet (H6). Text-to-SQL bleibt auf allowlistete
 Read-only-Views beschränkt.
 
+## H4.5 – KI-Gateway & Governance-Layer
+
+**Ziel:** Alle Modellaufrufe (Embeddings, Reranking, LLM) laufen über einen zentralen,
+policy-konformen und kostenkontrollierten Pfad – mit PII-Schutz, Budgets, Caching und Audit.
+
+**Umfang:**
+
+- Gateway-Architektur mit LiteLLM Proxy, `pii-guard` (Presidio), Model-Runtime-Adaptern und
+  Modell-Policy-Engine.
+- Modellrouten und EU-first-Policy; externe Routen nur per Opt-in.
+- PII-Erkennung, Pseudonymisierung, Re-Hydration und Fail-Closed-Verhalten.
+- Budgets, Rate-Limits, virtuelle Keys, Caching und Kosten-Telemetrie.
+- Guardrails gegen Prompt Injection, Logging/Redaktion, Fehler- und Fallback-Strategien.
+
+**Lieferobjekt:** [KI-Gateway & Governance](../technische-architektur/05-ki-gateway-und-governance.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Kein Modellaufruf aus Query API oder Worker umgeht das Gateway.
+- [x] Externe Routen sind standardmäßig deaktiviert und nur über explizite Policy nutzbar.
+- [x] Bei externen Routen wird PII vor dem Verlassen der Umgebung erkannt und pseudonymisiert.
+- [x] Budgets/Rate-Limits sind pro Workspace/Team durchsetzbar und sichtbar.
+- [x] Logs/Traces enthalten keine rohen Prompts oder PII; Re-Hydration-Mappings sind kurzlebig.
+
+**Abhängigkeiten/Risiken:** LiteLLM- und Presidio-Versionen werden gepinnt und getestet;
+Presidio-Erkennung für deutsche PII (z. B. Steuer-ID, Personalnummer) benötigt Custom
+Recognizer und Evaluation. Risiko: Fehlerkennungen reduzieren Antwortqualität → Schwellenwerte
+konfigurierbar, Telemetrie und manuelle Stichproben.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -168,4 +197,5 @@ Read-only-Views beschränkt.
 - [Systemübersicht](../technische-architektur/01-systemuebersicht.md)
 - [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
 - [Pipeline-Engine](../technische-architektur/03-pipeline-engine.md)
+- [Indexierung & Retrieval](../technische-architektur/04-indexierung-und-retrieval.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
