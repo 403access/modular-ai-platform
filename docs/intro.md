@@ -14,7 +14,7 @@ europäischen Raum. Die Plattform verbindet Enterprise-Konnektoren, eine modular
 Indexierungspipeline, ein zentrales KI-Gateway mit Datenschutz- und Governance-Funktionen sowie
 reproduzierbares Self-Hosting zu einem durchgängigen Baukasten.
 
-> **Stand:** Dezember 2026 · Dokumentationsstand und H5.1–H5.5-MVP-Code-Baseline
+> **Stand:** Dezember 2026 · Dokumentationsstand und H5.1–H5.5-MVP-Code-Baseline plus H6.1-Enterprise-Konnektoren
 > (Bun-/TypeScript-Monorepo, Hono-APIs, Compose-Profile inkl. local-ai/tls, Connector-SDK,
 > Ingestion- & Pipeline-Runner, Hybrid-Index & Query-API mit Zitaten, Admin-Studio, Doctor,
 > Backup/Restore, Eval-Harness). Produktive Modellmessungen, Frische-VM-/Usability-Test und

@@ -92,6 +92,11 @@ export const smbConnector: Connector = {
   Jobs per `FOR UPDATE SKIP LOCKED`, führt Fetch/ACL/Pipeline/Index-Writer aus und schreibt
   Dokumente, Versionen, Chunks/Vektoren, ACL-Metadaten und Outbox-Events transaktional; Parser-
   Fehler landen mit Fehlerklasse in `pipeline_runs` und im Dead-Letter, ohne andere Jobs zu stoppen.
+- **H6.1-Umsetzung:** `connectors/docuware` (Enterprise) und `connectors/exchange` (Enterprise)
+  sind separate Pakete und über das Editions-Gate `MAP_EDITION` (Community/Enterprise) registriert;
+  `connectors/webdav` und `connectors/nfs` ergänzen den Kern. Katalog/API/SDK führen `edition`,
+  `maturity` und `documentationUrl`. DATEV/SAP sind als Partner-Spikes bewertet
+  (`docs/validierung/05-datev-sap-spikes.md`).
 - Enterprise-Konnektoren können als separate Container/Images ausgeliefert werden, um die
   Apache-2.0-Kernlizenz nicht zu vermischen (ADR-014).
 - Jeder Konnektor muss eine gemeinsame Contract-Test-Suite bestehen: Config-Validierung,
