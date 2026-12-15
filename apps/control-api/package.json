@@ -13,6 +13,11 @@
   },
   "dependencies": {
     "@map/api": "workspace:*",
+    "@map/connector-m365": "workspace:*",
+    "@map/connector-s3": "workspace:*",
+    "@map/connector-sdk": "workspace:*",
+    "@map/connector-smb": "workspace:*",
+    "@map/connector-web": "workspace:*",
     "@map/core": "workspace:*",
     "@map/db": "workspace:*",
     "hono": "^5.0.3",

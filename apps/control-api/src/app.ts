@@ -1,15 +1,40 @@
 import {
   type Capability,
+  CONNECTOR_ROUTES,
+  type ConnectorInfo,
+  ConnectorListSchema,
+  type CreateSourceRequest,
+  CreateSourceRequestSchema,
   type HealthResponse,
   HealthResponseSchema,
   type ReadinessResponse,
   ReadinessResponseSchema,
+  type SourceContract,
+  SourceListSchema,
+  SourceSchema,
+  type SourceTestResponse,
+  SourceTestResponseSchema,
+  type StartSyncRequest,
+  StartSyncRequestSchema,
   SYSTEM_ROUTES,
+  type SyncRunContract,
+  SyncRunListSchema,
+  SyncRunSchema,
   type SystemInfo,
   SystemInfoSchema,
   type WorkspaceContract,
   WorkspaceListSchema,
 } from '@map/api';
+import { createM365Connector } from '@map/connector-m365';
+import { createS3Connector } from '@map/connector-s3';
+import {
+  type Connector,
+  ConnectorRegistry,
+  type SyncContext,
+  type SyncLogger,
+} from '@map/connector-sdk';
+import { createSmbConnector } from '@map/connector-smb';
+import { createWebConnector } from '@map/connector-web';
 import {
   API_VERSION,
   AppError,
@@ -20,8 +45,17 @@ import {
   newTraceId,
   PLATFORM_NAME,
   type ProblemDetails,
+  validationError,
 } from '@map/core';
-import { checkDatabase, listWorkspaces as listWorkspaceRecords } from '@map/db';
+import {
+  checkDatabase,
+  createDrizzleSourceRepository,
+  listWorkspaces as listWorkspaceRecords,
+  type SourceRecord,
+  type SourceRepository,
+  type SyncRunRecord,
+  type SyncRunStatus,
+} from '@map/db';
 import { Hono } from 'hono';
 
 export type ControlApiOptions = {
@@ -31,6 +65,10 @@ export type ControlApiOptions = {
   databaseUrl?: string;
   databaseCheck?: () => Promise<boolean>;
   listWorkspaces?: () => Promise<WorkspaceContract[]>;
+  connectorRegistry?: ConnectorRegistry;
+  sourceRepository?: SourceRepository;
+  resolveSecret?: (ref: string) => Promise<string>;
+  sleep?: (ms: number) => Promise<void>;
 };
 
 type AppEnv = {
@@ -40,8 +78,9 @@ type AppEnv = {
 };
 
 const logger = createLogger('control-api');
+const connectorLogger = createLogger('connector');
 
-/** Fähigkeitslandkarte für die Studio-Übersicht (H5.1-Baseline). */
+/** Fähigkeitslandkarte für die Studio-Übersicht (H5.2-Baseline). */
 export function baselineCapabilities(): Capability[] {
   return [
     {
@@ -53,7 +92,7 @@ export function baselineCapabilities(): Capability[] {
     {
       id: 'connector-sdk',
       label: 'Connector-SDK & Baseline-Konnektoren',
-      status: 'in_progress',
+      status: 'available',
       milestone: 'H5.2',
     },
     {
@@ -77,11 +116,90 @@ export function baselineCapabilities(): Capability[] {
   ];
 }
 
+/** Registriert die vier Baseline-Konnektoren (SMB, Web, S3, M365 read-only). */
+export function createDefaultConnectorRegistry(): ConnectorRegistry {
+  const registry = new ConnectorRegistry();
+  registry.register(createSmbConnector());
+  registry.register(createWebConnector());
+  registry.register(createS3Connector());
+  registry.register(createM365Connector());
+  return registry;
+}
+
+/** Löst Secret-Referenzen der Form `env:NAME` aus der Prozessumgebung auf (nie aus Config-Klartext). */
+export async function resolveEnvSecret(ref: string): Promise<string> {
+  if (!ref.startsWith('env:')) {
+    throw new Error(`Unsupported secret reference; expected env:NAME`);
+  }
+  const name = ref.slice(4);
+  if (!/^[A-Z][A-Z0-9_]*$/.test(name)) {
+    throw new Error('Invalid secret reference name');
+  }
+  const value = process.env[name];
+  if (value === undefined || value === '') {
+    throw new Error(`Secret ${name} is not configured`);
+  }
+  return value;
+}
+
 function problemResponse(problem: ProblemDetails, status: number): Response {
   return new Response(JSON.stringify(problem), {
     status,
     headers: { 'Content-Type': 'application/problem+json; charset=utf-8' },
   });
+}
+
+function toConnectorInfo(connector: Connector): ConnectorInfo {
+  return {
+    connectorType: connector.connectorType,
+    displayName: connector.displayName,
+    capabilities: connector.capabilities,
+  };
+}
+
+function toSourceContract(source: SourceRecord): SourceContract {
+  return {
+    id: source.id,
+    name: source.name,
+    connectorType: source.connectorType,
+    config: source.config,
+    enabled: source.enabled,
+    hasCursor: source.cursor !== null,
+    createdAt: source.createdAt,
+    updatedAt: source.updatedAt,
+  };
+}
+
+function toSyncRunContract(run: SyncRunRecord): SyncRunContract {
+  return {
+    id: run.id,
+    sourceId: run.sourceId,
+    connectorType: run.connectorType,
+    mode: run.mode,
+    status: run.status,
+    counters: run.counters,
+    aclCoverage: run.aclCoverage,
+    error: run.error,
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt,
+    durationMs: run.durationMs,
+  };
+}
+
+async function parseJsonBody(c: { req: { text: () => Promise<string> } }): Promise<unknown> {
+  const text = await c.req.text();
+  if (text.trim() === '') return {};
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw validationError('Request body must be valid JSON');
+  }
+}
+
+function configIssuesToFieldErrors(
+  issues: readonly string[],
+): Array<{ field: string; message: string }> {
+  return issues.map((issue) => ({ field: 'config', message: issue }));
 }
 
 export function createControlApp(options: ControlApiOptions = {}) {
@@ -93,6 +211,10 @@ export function createControlApp(options: ControlApiOptions = {}) {
     (() => checkDatabase(options.databaseUrl, { timeoutSeconds: 2 }).catch(() => false));
   const listWorkspaces =
     options.listWorkspaces ?? (() => listWorkspaceRecords(options.databaseUrl));
+  const connectorRegistry = options.connectorRegistry ?? createDefaultConnectorRegistry();
+  const sourceRepository =
+    options.sourceRepository ?? createDrizzleSourceRepository(options.databaseUrl);
+  const resolveSecret = options.resolveSecret ?? resolveEnvSecret;
 
   const app = new Hono<AppEnv>();
 
@@ -144,6 +266,376 @@ export function createControlApp(options: ControlApiOptions = {}) {
           error instanceof Error ? { name: error.name, message: error.message } : String(error),
       });
       throw dependencyUnavailable('Workspace data is temporarily unavailable.');
+    }
+  });
+
+  // ---- H5.2: Connector-Katalog & Quellen/Sync-Endpunkte --------------------------------
+
+  app.get(CONNECTOR_ROUTES.connectors, (c) => {
+    const items = connectorRegistry.list().map(toConnectorInfo);
+    return c.json(ConnectorListSchema.parse({ items }));
+  });
+
+  app.get(CONNECTOR_ROUTES.sources(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const items = (await sourceRepository.listSources(workspaceId)).map(toSourceContract);
+      return c.json(SourceListSchema.parse({ items }));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error('Failed to list sources', {
+        traceId: c.get('traceId'),
+        error:
+          error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+      throw dependencyUnavailable('Source data is temporarily unavailable.');
+    }
+  });
+
+  app.post(CONNECTOR_ROUTES.sources(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const raw = await parseJsonBody(c);
+    const parsed = CreateSourceRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw validationError(
+        'Source request validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    const input: CreateSourceRequest = parsed.data;
+    let connector: Connector;
+    try {
+      connector = connectorRegistry.get(input.connectorType);
+    } catch {
+      throw validationError(`Unknown connector type "${input.connectorType}"`, [
+        { field: 'connectorType', message: 'unknown connector type' },
+      ]);
+    }
+    const validation = connector.validateConfig(input.config);
+    if (!validation.ok) {
+      throw validationError(
+        'Connector configuration is invalid',
+        configIssuesToFieldErrors(validation.issues),
+      );
+    }
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const source = await sourceRepository.createSource({
+        tenantId: workspaceId,
+        name: input.name,
+        connectorType: input.connectorType,
+        config: input.config,
+        enabled: input.enabled,
+      });
+      return c.json(SourceSchema.parse(toSourceContract(source)), 201);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('duplicate key') || message.includes('23505')) {
+        throw new AppError({
+          status: 409,
+          code: 'source_name_conflict',
+          title: 'Conflict',
+          detail: 'A source with this name already exists in the workspace.',
+        });
+      }
+      logger.error('Failed to create source', {
+        traceId: c.get('traceId'),
+        error: message,
+      });
+      throw dependencyUnavailable('Source could not be persisted.');
+    }
+  });
+
+  app.delete(CONNECTOR_ROUTES.source(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const sourceId = c.req.param('id') ?? '';
+    try {
+      const deleted = await sourceRepository.deleteSource(workspaceId, sourceId);
+      if (!deleted) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Source not found',
+        });
+      }
+      return c.body(null, 204);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error('Failed to delete source', {
+        traceId: c.get('traceId'),
+        error:
+          error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+      throw dependencyUnavailable('Source could not be deleted.');
+    }
+  });
+
+  app.post(CONNECTOR_ROUTES.sourceTest(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const sourceId = c.req.param('id') ?? '';
+    const source = await sourceRepository
+      .getSource(workspaceId, sourceId)
+      .catch((error: unknown) => {
+        logger.error('Failed to load source for test', {
+          traceId: c.get('traceId'),
+          error:
+            error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        });
+        throw dependencyUnavailable('Source data is temporarily unavailable.');
+      });
+    if (source === null) {
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Source not found',
+      });
+    }
+    let connector: Connector;
+    try {
+      connector = connectorRegistry.get(source.connectorType);
+    } catch {
+      const body: SourceTestResponse = {
+        ok: false,
+        detail: `Connector type "${source.connectorType}" is not registered`,
+        issues: [],
+      };
+      return c.json(SourceTestResponseSchema.parse(body));
+    }
+    const validation = connector.validateConfig(source.config);
+    if (!validation.ok) {
+      const body: SourceTestResponse = {
+        ok: false,
+        detail: 'Connector configuration is invalid',
+        issues: [...validation.issues],
+      };
+      return c.json(SourceTestResponseSchema.parse(body));
+    }
+    const ctx: SyncContext = {
+      sourceId: source.id,
+      tenantId: source.tenantId,
+      config: source.config,
+      resolveSecret,
+      logger: connectorLogger.child({ sourceId: source.id }) as SyncLogger,
+      ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+    };
+    const health = await connector.healthcheck(ctx).catch((error: unknown) => ({
+      ok: false,
+      detail: error instanceof Error ? error.message : String(error),
+    }));
+    const body: SourceTestResponse = { ok: health.ok, detail: health.detail, issues: [] };
+    return c.json(SourceTestResponseSchema.parse(body));
+  });
+
+  app.post(CONNECTOR_ROUTES.sourceSync(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const sourceId = c.req.param('id') ?? '';
+    const raw = await parseJsonBody(c);
+    const parsed = StartSyncRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw validationError(
+        'Sync request validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    const request: StartSyncRequest = parsed.data;
+    const source = await sourceRepository
+      .getSource(workspaceId, sourceId)
+      .catch((error: unknown) => {
+        logger.error('Failed to load source for sync', {
+          traceId: c.get('traceId'),
+          error:
+            error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        });
+        throw dependencyUnavailable('Source data is temporarily unavailable.');
+      });
+    if (source === null) {
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Source not found',
+      });
+    }
+    let connector: Connector;
+    try {
+      connector = connectorRegistry.get(source.connectorType);
+    } catch {
+      throw validationError(`Connector type "${source.connectorType}" is not registered`, [
+        { field: 'connectorType', message: 'unknown connector type' },
+      ]);
+    }
+
+    const run = await sourceRepository
+      .createSyncRun({
+        tenantId: source.tenantId,
+        sourceId: source.id,
+        connectorType: source.connectorType,
+        mode: request.mode,
+      })
+      .catch((error: unknown) => {
+        logger.error('Failed to create sync run', {
+          traceId: c.get('traceId'),
+          error:
+            error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        });
+        throw dependencyUnavailable('Sync run could not be created.');
+      });
+
+    const counters = { upsert: 0, acl_changed: 0, deleted: 0, skipped: 0 };
+    const aclCoverage = { valid: 0, partial: 0, missing: 0, stale: 0 };
+    const started = performance.now();
+    const ctx: SyncContext = {
+      sourceId: source.id,
+      tenantId: source.tenantId,
+      config: source.config,
+      resolveSecret,
+      logger: connectorLogger.child({
+        sourceId: source.id,
+        connectorType: source.connectorType,
+      }) as SyncLogger,
+      ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+    };
+    let checkpoint: string | null = null;
+    let finalStatus: SyncRunStatus = 'completed';
+    let errorMessage: string | null = null;
+
+    try {
+      const cursor = request.mode === 'full' ? null : source.cursor;
+      for await (const event of connector.sync(ctx, cursor)) {
+        switch (event.type) {
+          case 'upsert': {
+            counters.upsert += 1;
+            const snapshot = await connector.fetchAcl(ctx, event.ref);
+            aclCoverage[snapshot.status] += 1;
+            break;
+          }
+          case 'acl_changed': {
+            counters.acl_changed += 1;
+            const snapshot = await connector.fetchAcl(ctx, event.ref);
+            aclCoverage[snapshot.status] += 1;
+            break;
+          }
+          case 'deleted':
+            counters.deleted += 1;
+            break;
+          case 'skipped':
+            counters.skipped += 1;
+            break;
+          case 'checkpoint':
+            checkpoint = event.cursor;
+            break;
+        }
+      }
+      if (checkpoint !== null) {
+        await sourceRepository.updateSourceCursor(source.tenantId, source.id, checkpoint);
+      } else {
+        finalStatus = 'completed_with_errors';
+        errorMessage = 'Connector sync finished without a checkpoint cursor.';
+      }
+    } catch (error) {
+      finalStatus = 'failed';
+      errorMessage = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+      logger.error('Connector sync failed', {
+        traceId: c.get('traceId'),
+        sourceId: source.id,
+        connectorType: source.connectorType,
+        error: errorMessage,
+      });
+    }
+
+    const finished = await sourceRepository
+      .finishSyncRun(source.tenantId, run.id, {
+        status: finalStatus === 'failed' ? 'failed' : finalStatus,
+        counters,
+        aclCoverage,
+        error: errorMessage,
+        durationMs: Math.max(0, Math.round(performance.now() - started)),
+      })
+      .catch((error: unknown) => {
+        logger.error('Failed to finish sync run', {
+          traceId: c.get('traceId'),
+          error:
+            error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        });
+        throw dependencyUnavailable('Sync run could not be finalized.');
+      });
+    const result = finished ?? run;
+    return c.json(SyncRunSchema.parse(toSyncRunContract(result)));
+  });
+
+  app.get(CONNECTOR_ROUTES.syncRun(':ws', ':runId'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const syncRunId = c.req.param('runId') ?? '';
+    const run = await sourceRepository
+      .getSyncRun(workspaceId, syncRunId)
+      .catch((error: unknown) => {
+        logger.error('Failed to read sync run', {
+          traceId: c.get('traceId'),
+          error:
+            error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        });
+        throw dependencyUnavailable('Sync run data is temporarily unavailable.');
+      });
+    if (run === null) {
+      throw new AppError({
+        status: 404,
+        code: 'not_found',
+        title: 'Not Found',
+        detail: 'Sync run not found',
+      });
+    }
+    return c.json(SyncRunSchema.parse(toSyncRunContract(run)));
+  });
+
+  app.get(CONNECTOR_ROUTES.sourceSyncRuns(':ws', ':id'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const sourceId = c.req.param('id') ?? '';
+    try {
+      const source = await sourceRepository.getSource(workspaceId, sourceId);
+      if (source === null) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Source not found',
+        });
+      }
+      const items = (await sourceRepository.listSyncRuns(workspaceId, sourceId, 20)).map(
+        toSyncRunContract,
+      );
+      return c.json(SyncRunListSchema.parse({ items }));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error('Failed to list sync runs', {
+        traceId: c.get('traceId'),
+        error:
+          error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+      throw dependencyUnavailable('Sync run data is temporarily unavailable.');
     }
   });
 

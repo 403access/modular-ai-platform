@@ -1,5 +1,5 @@
 import type { Capability } from '@map/api';
-import { useQueryHealth, useSystemInfo, useWorkspaces } from '@map/api-client';
+import { useConnectors, useQueryHealth, useSystemInfo, useWorkspaces } from '@map/api-client';
 import {
   Alert,
   AlertDescription,
@@ -24,8 +24,10 @@ import {
   CheckCircle2,
   CircleDashed,
   Clock3,
+  Cloud,
   Database,
   GitBranch,
+  Globe,
   Layers3,
   Moon,
   Plug,
@@ -56,10 +58,10 @@ const LAYERS: Layer[] = [
     number: '01',
     title: 'Konnektoren & Ingestion',
     description:
-      'Quellen deklarativ anbinden, ACLs mitführen und Änderungen inkrementell synchronisieren. Das Connector-SDK steht, die Baseline-Konnektoren folgen in H5.2.',
+      'SMB, Web, S3 und Microsoft 365 (read-only) sind über das Connector-SDK angebunden – mit Delta-Sync, ACL-Snapshots und Quellen-/Sync-API. DocuWare folgt in H6.',
     examples: 'M365 · SMB/CIFS · Web · S3 · später DocuWare',
     milestone: 'H5.2',
-    status: 'in_progress',
+    status: 'available',
     icon: Plug,
   },
   {
@@ -86,7 +88,7 @@ const LAYERS: Layer[] = [
     number: '04',
     title: 'Self-Hosting & Betrieb',
     description:
-      'Compose-Referenzstack mit PostgreSQL, Redis, MinIO, LiteLLM und Mock-Modell; Helm und Air-Gapped folgen in der Enterprise-Phase.',
+      'Compose-Referenzstack mit PostgreSQL/pgvector, Redis, S3-kompatiblem SeaweedFS, LiteLLM, Mock-Modell und automatischem Migrate-Job; Helm und Air-Gapped folgen in der Enterprise-Phase.',
     examples: 'Docker Compose · Healthchecks · CI-Gates',
     milestone: 'H5.1 / H5.5',
     status: 'available',
@@ -98,7 +100,7 @@ const APPS = [
   { name: 'web', role: 'Studio-SPA: React 19, shadcn/ui, TanStack Query, Zustand, Vite' },
   {
     name: 'control-api',
-    role: 'Hono-Control-Plane: System-Info, Readiness, später Quellen/Pipelines',
+    role: 'Hono-Control-Plane: System-Info, Workspaces, Quellen, Connector-Katalog, Sync-Läufe',
   },
   {
     name: 'query-api',
@@ -111,15 +113,28 @@ const APPS = [
 const PACKAGES = [
   { name: '@map/core', role: 'Kernel: Result, AppError/Problem Details, IDs, Config, Logger' },
   { name: '@map/domain', role: 'ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung' },
-  { name: '@map/api', role: 'Zod-Verträge für Query, System, Problem Details, SSE-Events' },
+  {
+    name: '@map/api',
+    role: 'Zod-Verträge für Query, System, Connectors, Quellen/Sync, Problem Details, SSE-Events',
+  },
   { name: '@map/api-client', role: 'Typisierter Fetch-Client + TanStack-Query-Hooks' },
   { name: '@map/ui', role: 'shadcn/ui-Komponenten (Button, Badge, Card, Alert, …) + cn()' },
-  { name: '@map/db', role: 'Drizzle-Schema, PostgreSQL/pgvector-Migrationen, Readiness-Check' },
+  {
+    name: '@map/db',
+    role: 'Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-Repositories',
+  },
   { name: '@map/pipeline', role: 'Knoten-Registry und Pipeline-Plan-Kompilierung (H5.3 Basis)' },
   {
     name: '@map/connector-sdk',
-    role: 'Connector-Protokoll, Change-Events, ACL-Snapshots, Registry',
+    role: 'Connector-Protokoll, Change-Events, Checkpoints, Contract-Test-Kit, Registry',
   },
+  {
+    name: '@map/connector-smb',
+    role: 'SMB/CIFS: Pfadnormalisierung, Delta, NTFS-SID-ACLs (partial)',
+  },
+  { name: '@map/connector-web', role: 'Web-Crawler: SSRF-Schutz, robots.txt, ETag/Hash-Delta' },
+  { name: '@map/connector-s3', role: 'S3: paginiertes Listing, Prefix-ACL, Delta/Löschung' },
+  { name: '@map/connector-m365', role: 'Microsoft Graph read-only: Delta, Permissions, 429-Retry' },
   { name: '@map/index-adapters', role: 'IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter' },
   { name: '@map/gateway-client', role: 'Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM' },
   {
@@ -134,19 +149,19 @@ const ROLLOUT = [
     title: 'Engineering-Baseline, Monorepo & CI-Gates',
     status: 'done' as const,
     description:
-      'Bun-Workspaces, Hono-APIs, Drizzle/pgvector, Docker-Compose-Dev-Stack, E0-Eval-Runner, Security-Gates und Studio-Shell sind umgesetzt.',
+      'Bun-Workspaces, Hono-APIs, Drizzle/pgvector, Compose-Stack inkl. Migration, E0-Eval-Runner, Full-Stack-E2E und Security-Gates sind umgesetzt.',
   },
   {
     id: 'H5.2',
     title: 'Connector-SDK & Baseline-Konnektoren',
-    status: 'next' as const,
+    status: 'done' as const,
     description:
-      'SMB, Web, S3 und M365 (read-only) mit Contract-Tests, Delta-Sync, Löschung und ACL-Snapshots.',
+      'SMB, Web, S3 und M365 (read-only) mit Contract-Tests, Delta-Sync, Löschung, ACL-Snapshots sowie Quellen-/Sync-API und Sync-Reports.',
   },
   {
     id: 'H5.3',
     title: 'Ingestion- & Pipeline-Runner',
-    status: 'planned' as const,
+    status: 'next' as const,
     description:
       'Durable Job-Queue auf PostgreSQL, Parser-/Chunker-/Embedder-/Index-Writer-Knoten, Dry-Run und Idempotenz.',
   },
@@ -172,6 +187,7 @@ const SECTIONS: Array<{
   icon: ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Übersicht', icon: Layers3 },
+  { id: 'connectors', label: 'Konnektoren', icon: Plug },
   { id: 'architecture', label: 'Architektur', icon: GitBranch },
   { id: 'rollout', label: 'Nächste Schritte', icon: Terminal },
 ];
@@ -543,6 +559,147 @@ function OverviewSection({
   );
 }
 
+const CONNECTOR_DETAILS: Record<
+  string,
+  { description: string; protocol: string; icon: ComponentType<{ className?: string }> }
+> = {
+  smb: {
+    description:
+      'Lesezugriff auf SMB-Freigaben mit Pfadnormalisierung, Include-/Exclude-Globs, Delta über Größe/Änderungszeit und NTFS-SID-ACLs. Unauflösbare SIDs bleiben fail-closed „partial“.',
+    protocol: 'SMB 2/3 · @marsaud/smb2',
+    icon: Server,
+  },
+  web: {
+    description:
+      'HTTP/HTTPS-Crawler mit Host-Allowlist, SSRF-Schutz (private/link-local/Metadaten-IPs), robots.txt, Tiefen-/Seitenlimits, ETag-/Hash-Delta und Größenlimits.',
+    protocol: 'HTTP/HTTPS · robots.txt · SSRF-Guard',
+    icon: Globe,
+  },
+  s3: {
+    description:
+      'S3-kompatibler Objektspeicher mit paginiertem Listing, Prefix-Filter, Delta/Löschung und optionalem Prefix-ACL-Mapping (public/internal, sonst partial).',
+    protocol: 'S3 API · AWS SDK v3 · SeaweedFS/Ceph/EU-S3',
+    icon: Database,
+  },
+  m365: {
+    description:
+      'Read-only Microsoft Graph: Drive-Delta mit nextLink/deltaLink, Item-Berechtigungen (Users/Gruppen/Links), 429-Retry-After und partial bei nicht auflösbaren Freigaben.',
+    protocol: 'Microsoft Graph · Sites.Read.All · Files.Read.All',
+    icon: Cloud,
+  },
+};
+
+function ConnectorsSection() {
+  const connectors = useConnectors();
+  const items = connectors.data?.items ?? [];
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Plug className="size-5 text-primary" />
+            Baseline-Konnektoren
+          </CardTitle>
+          <CardDescription>
+            Registrierte Connector-Typen aus der Control API. Quellen und Sync-Läufe werden in H5.2
+            über die API verwaltet; der Quellen-Assistent im Studio folgt in H5.5.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {connectors.isLoading && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {[0, 1, 2, 3].map((item) => (
+                <Skeleton key={item} className="h-44 w-full" />
+              ))}
+            </div>
+          )}
+          {!connectors.isLoading && connectors.error !== null && (
+            <SectionError
+              title="Konnektoren nicht verfügbar"
+              message={
+                connectors.error instanceof Error ? connectors.error.message : 'Unbekannter Fehler'
+              }
+              onRetry={() => void connectors.refetch()}
+              retrying={connectors.isFetching}
+            />
+          )}
+          {!connectors.isLoading && connectors.error === null && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {items.map((connector) => {
+                const details = CONNECTOR_DETAILS[connector.connectorType];
+                const Icon = details?.icon ?? Plug;
+                return (
+                  <article
+                    key={connector.connectorType}
+                    className="flex h-full flex-col rounded-xl border bg-background/60 p-5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                          <Icon className="size-5" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold leading-tight">{connector.displayName}</h3>
+                          <p className="font-mono text-xs text-muted-foreground">
+                            {connector.connectorType} · {details?.protocol ?? 'Connector'}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant="success">verfügbar</Badge>
+                    </div>
+                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                      {details?.description ?? 'Registrierter Baseline-Konnektor.'}
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Badge variant={connector.capabilities.acl ? 'default' : 'secondary'}>
+                        {connector.capabilities.acl ? 'ACL-Snapshots' : 'keine ACLs'}
+                      </Badge>
+                      <Badge variant={connector.capabilities.delta ? 'default' : 'secondary'}>
+                        {connector.capabilities.delta ? 'Delta-Sync' : 'Voll-Sync'}
+                      </Badge>
+                      <Badge variant={connector.capabilities.principals ? 'default' : 'outline'}>
+                        {connector.capabilities.principals
+                          ? 'Principal-Sync'
+                          : 'kein Principal-Sync'}
+                      </Badge>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Quellen & Sync-API (H5.2)</CardTitle>
+          <CardDescription>
+            Jeder Konnektor besteht die gemeinsame Contract-Suite (voll, Delta, Löschung, ACL); jede
+            Quelle wird über Drizzle in PostgreSQL persistiert.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 text-xs sm:grid-cols-2">
+            {[
+              'GET /api/v1/connectors',
+              'GET|POST /api/v1/workspaces/{ws}/sources',
+              'POST /api/v1/workspaces/{ws}/sources/{id}/test',
+              'POST /api/v1/workspaces/{ws}/sources/{id}/sync',
+              'GET /api/v1/workspaces/{ws}/sync-runs/{runId}',
+              'DELETE /api/v1/workspaces/{ws}/sources/{id}',
+            ].map((endpoint) => (
+              <pre key={endpoint} className="overflow-x-auto rounded-lg bg-muted px-3 py-2">
+                <code>{endpoint}</code>
+              </pre>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function ArchitectureSection() {
   return (
     <div className="space-y-6">
@@ -859,6 +1016,7 @@ export function App() {
               retrying={systemInfo.isFetching}
             />
           )}
+          {activeSection === 'connectors' && <ConnectorsSection />}
           {activeSection === 'architecture' && <ArchitectureSection />}
           {activeSection === 'rollout' && <RolloutSection docsUrl={docsUrl} />}
         </div>
