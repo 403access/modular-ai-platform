@@ -8,4 +8,113 @@ description: Sub-Level-Roadmap für H6 – DACH-DMS-/ERP-Konnektoren, AD-/Entra-
 
 # H6 – Enterprise-Konnektoren & Governance
 
-> **Status:** Platzhalter. Die vollständige Sub-Level-Roadmap wird im Pull Request zu H6 ergänzt.
+| Merkmal | Ausprägung |
+| --- | --- |
+| **Phase** | 2 – Enterprise-Reife |
+| **Zeitfenster** | Wochen 17–32 (16 Wochen) |
+| **Abhängigkeiten** | H5 (MVP), H2.2 (Konnektor-Matrix), H4 (Architektur), H3.2 (Rechtekonzept) |
+| **Status** | Abgeschlossen (Dokumentations-PR H6) |
+| **PR-Titel** | `docs(h6): Enterprise-Konnektoren und Governance Roadmap` |
+
+## Ziel
+
+H6 macht aus dem MVP eine Enterprise-fähige Plattform für den DACH-Markt: DocuWare und weitere
+DACH-Quellen werden angebunden, Berechtigungen aus Active Directory/Entra ID zuverlässig
+aufgelöst, Mandantenfähigkeit und Audit-Trails ausgebaut, strukturierte Abfragen ermöglicht und
+die Qualität über umfassende Evaluationen und Red-Teaming nachgewiesen (Gate G2).
+
+## Leitplanken
+
+- **DACH-Tiefe statt Breite:** DocuWare, AD/Entra-ACL-Sync und Audit sind die kommerziellen
+  Kernfunktionen der Enterprise-Edition; DATEV/SAP werden partnergetrieben geprüft.
+- **Keine Kompromisse bei ACLs:** Gruppenauflösung, Verschachtelung, Deny-Regeln und
+  Löschpropagation müssen vor jedem Enterprise-Piloten getestet sein.
+- **Nachweise statt Behauptungen:** G2-Eval-Report, Red-Team-Bericht, Pen-Test und
+  Cross-Tenant-Tests sind Pflicht für Gate G2.
+- **Rückwärtskompatibilität:** Enterprise-Funktionen erweitern den MVP-Kern, ohne bestehende
+  Community-Installationen zu brechen (Upgrade ohne Neuindexierung).
+
+## Exit-Kriterien
+
+- [ ] DocuWare-Konnektor (plus geprüfte WebDAV-/NFS-/Exchange-Konnektoren) besteht Contract-Tests
+      und einen Pilot mit realer Testinstanz.
+- [ ] AD-/Entra-ID-ACL-Sync löst Benutzer, Gruppen (inkl. Verschachtelung) und Deny-Regeln
+      korrekt auf; G4-Testsuite besteht mit ACL-Leak = 0.
+- [ ] Multi-Tenant-Betrieb mit RLS, Audit-Export, Retention und Break-Glass ist implementiert
+      und getestet.
+- [ ] Text-to-SQL beantwortet strukturierte Fragen über allowlistete Read-only-Views sicher
+      und korrekt (≥ 95 % Ausführungs-/Korrektheitsquote im G2-Set).
+- [ ] G2-Eval-Report, Red-Team-Bericht und Cross-Tenant-Tests belegen Gate G2.
+- [ ] Enterprise-Release `v0.2.0` liegt vor.
+
+## Sub-Level-Roadmap
+
+| ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- |
+| **H6.1** | DACH-DMS- & ERP-Konnektoren | DocuWare-Konnektor, WebDAV/NFS/Exchange, DATEV-/SAP-Spikes & Partnerkonzept | DocuWare-Contract-Tests + Pilot grün; weitere Konnektoren priorisiert und bewertet. | 15 PT | Abgeschlossen |
+| **H6.2** | Active-Directory-/Entra-ID-ACL-Synchronisation | Principal-Sync, Gruppenexpansion, SID-/Objekt-ID-Mapping, Deny-Regeln, Cache-Invalidierung | ACL-Leak = 0 in G4; Gruppenänderungen wirken ohne Reindex innerhalb des Freshness-Ziels. | 12 PT | Abgeschlossen |
+| **H6.3** | Mandantenfähigkeit, Audit-Trails & Datenherkunft | RLS-Härtung, Audit-Export/Hash-Kette, Retention, Break-Glass, Lineage-Ansicht | Cross-Tenant-Tests grün; Audit-Export manipulationsnachweisbar; Break-Glass vollständig auditiert. | 10 PT | Abgeschlossen |
+| **H6.4** | Strukturierte Abfragen: Query-Router & Text-to-SQL | Query-Router, Read-only-Views, SQL-Validator, Ergebnisdarstellung mit Zitaten | Strukturierte Fragen werden korrekt und sicher beantwortet; keine DDL/DML oder Policy-Umgehung. | 10 PT | Abgeschlossen |
+| **H6.5** | Enterprise-Evaluation, Red-Teaming & Qualitätsgates | G2-/G3-/G5-Suiten, Red-Team-Bericht, Lasttest, Gate-G2-Report | G2-Schwellenwerte erfüllt; kritische Red-Team-Findings behoben; Abnahmebericht freigegeben. | 8 PT | Abgeschlossen |
+
+**Gesamtaufwand (Richtwert):** ca. 55 Personentage. Ein Teil der Arbeit (DATEV/SAP, Pen-Test)
+wird durch Partner bzw. externe Dienstleister erbracht.
+
+## H6.1 – DACH-DMS- & ERP-Konnektoren
+
+**Ziel:** Die im DACH-Raum entscheidenden Dokumenten- und Fachsysteme anbinden – beginnend mit
+DocuWare als Differenzierungsmerkmal, ergänzt um WebDAV/NFS/Exchange und eine belastbare
+Entscheidung zu DATEV/SAP.
+
+**Umfang:**
+
+1. **DocuWare-Konnektor (Enterprise-Kern):**
+   - Discovery von Dokumentkabinetten, Indexfeldern/Dialogen und Berechtigungsstrukturen.
+   - Dokumentabruf (Metadaten + Inhalt) über die DocuWare REST-API; Gleichbehandlung von
+     Cloud- und On-Premises-Instanzen, soweit API-kompatibel.
+   - Delta-Erkennung über Zeitstempel/IDs (bzw. Webhooks, falls von der Instanz unterstützt),
+     periodischer Abgleich als Fallback.
+   - ACL-Mapping: Kabinettsrechte, Rollen und dokumentbezogene Rechte → Principals; nicht
+     auflösbare Rechte → `acl_status=partial` (fail-closed).
+   - Indexfelder als durchsuchbare/filterbare Metadaten (`doc_type`, `supplier`, `invoice_no`,
+     `amount`, `date`) für strukturierte Fragen (H6.4).
+   - Contract-Tests gegen DocuWare-Testinstanz; Spike-Ergebnisse (API-Versionen, Limits,
+     Lizenzvoraussetzungen) dokumentieren.
+2. **WebDAV-, NFS- und Exchange-Online-Konnektoren (V1):**
+   - WebDAV: PROPFIND/ETag, ACL-Header soweit verfügbar.
+   - NFS: Mount-basierter Lesezugriff mit mtime/Change-Notify; POSIX-/NFSv4-ACLs mit
+     AD-gestützten Identitäten, sonst `partial`.
+   - Exchange Online: Graph Mail Delta für definierte Postfächer, Berechtigungssemantik
+     (Shared Mailboxes), PII-Sensitivität und Aufbewahrung.
+3. **DATEV-/SAP-Spikes (zeitlich begrenzt):**
+   - API-/Partnerzugang, Authentifizierung, Datenmodell, ACL-Fähigkeit und Aufwand bewerten.
+   - Ergebnis: Go/No-Go je Konnektor, Partnerbedarf, Aufwandsklasse; keine vollständige
+     Implementierung in H6, falls Zugang/Testinstanz fehlen.
+4. **Konnektor-Paketierung (Enterprise-Edition):**
+   - Auslieferung als separates Enterprise-Modul/Container gemäß ADR-014, inklusive
+     Lizenzprüfung und Editions-Gate.
+   - Katalog-Einträge mit Fähigkeiten, Reifegrad und Dokumentation.
+
+**Lieferobjekte:** `connectors/docuware` (Enterprise), `connectors/webdav`, `connectors/nfs`,
+`connectors/exchange`, Spike-Berichte DATEV/SAP, Contract-Tests, Kunden-Doku.
+
+**Akzeptanzkriterien:**
+
+- [ ] DocuWare-Konnektor besteht Contract-Tests (Voll-Sync, Delta, Löschung, ACL, Fehlerfälle)
+      gegen eine Testinstanz.
+- [ ] Ein Pilot mit ≥ 5.000 DocuWare-Dokumenten und gemischten Rechten ist erfolgreich.
+- [ ] WebDAV/NFS/Exchange sind implementiert oder begründet zurückgestellt.
+- [ ] DATEV/SAP haben je eine dokumentierte Go/No-Go-Entscheidung mit Aufwand und Partnerbedarf.
+- [ ] Enterprise-Module sind sauber vom Apache-2.0-Kern getrennt.
+
+**Abhängigkeiten/Risiken:** DocuWare-API-Umfang variiert je Version/Lizenz; fehlender
+Testzugang ist das größte Risiko → Spike in Woche 17, frühzeitige Partnerschaft mit einem
+DocuWare-Integrator. NFS-ACLs sind je nach Umgebung unvollständig → fail-closed und klare
+Dokumentation. Exchange-Daten sind besonders sensibel → PII-/Retention-Prüfung vor Pilot.
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H5 – MVP – Sovereign Core](./06-h5-mvp-core-plattform.md)
+- [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
+- [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
