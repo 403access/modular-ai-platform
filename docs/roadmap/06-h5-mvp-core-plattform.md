@@ -217,6 +217,61 @@ Batch-Steuerung. Risiko: uneinheitliche PDF-Qualität → Golden-Files und Parsi
 H2.3; OCR standardmäßig nur bei Bedarf. Embedding-Modellwahl wird in H5.4 evaluiert, muss aber
 bereits hier konfigurierbar sein.
 
+## H5.4 – Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter
+
+**Ziel:** Die Kernfunktion des Produkts: berechtigungskonforme, hybride, mehrsprachige Suche mit
+Quellenangaben und belastbarer Verweigerung – messbar über den G1-Evaluationsreport.
+
+**Umfang:**
+
+1. **Index-Adapter `baseline-pg`:**
+   - pgvector-HNSW-Index (Dimension/Modell aus Indexprofil), Vektor-Upsert, Delete.
+   - PostgreSQL-Volltextsuche (`tsvector`, sprachspezifische Konfiguration, GIN-Index) als
+     BM25-ähnlicher lexikalischer Kanal.
+   - Pflichtfilter: `tenant_id`, `acl_status='valid'`, `allowed_principals && principal_set`,
+     `NOT denied_principals && principal_set`, `index_generation`, optionale Filter
+     (Quelle, Sprache, Dokumenttyp, Zeitraum).
+2. **ACL-Auflösung im MVP:** Principals werden aus den Quell-ACLs (SMB-SIDs, Graph-IDs) als
+   Referenzen gespeichert; der eingeloggte Nutzer wird über OIDC (`sub`/E-Mail) auf einen
+   internen Principal abgebildet. Nicht zuordenbare Nutzer/Principals → kein Zugriff
+   (Fail-Closed). Gruppenauflösung über AD/Entra folgt in H6.2; bis dahin werden direkte
+   Benutzer-ACLs und explizit konfigurierte Testgruppen unterstützt.
+3. **Hybrid-Retrieval:** Dense Top-50 + Lexical Top-50, RRF-Fusion (k=60), Cross-Encoder-
+   Reranking der Top-30 (lokales Modell über Gateway, Fallback RRF), Token-Budget-Auswahl
+   für den Kontext (Top 8).
+4. **Query-API (`/api/v1/query`):**
+   - Request/Response gemäß H4.6, `answer_mode` (`cited`/`strict`/`extractive`), Filter,
+     `stream` (SSE mit `status`, `citations`, `token`, `done`).
+   - Auth: OIDC-JWT oder Service-Token; Rollenprüfung `query:read`; Tenant-Bindung.
+   - Zitationsvalidierung: Marker ↔ übergebene Chunks; ungültige Zitate → Verweigerung.
+   - Verweigerung bei fehlender Evidenz (`insufficient_evidence`), Policy-Block (`blocked`).
+   - Query-Log (Metadaten), Feedback-Endpunkt, `trace_id` in Antworten.
+5. **Antwortgenerierung:** Prompt-Template mit Rollen-Trennung (System/Kontext/Frage),
+   Zitationspflicht, Verweigerungsregel; LLM über Gateway (lokale/EU-Route).
+6. **Reranking-/Embedding-Auswahl:** Vergleich von 2–3 Kandidatenmodellen auf G1-Baseline,
+   Auswahl nach Qualität/Latenz/Lizenz; Ergebnis im Eval-Report dokumentieren.
+7. **G1-Evaluation:** G0/G1/G4-Sets auf der Testinstanz, Judge-Kalibrierung, Report mit
+   Gate-Entscheidung; ACL-Tests als Pflicht-CI-Job.
+
+**Lieferobjekte:** `packages/index-adapters/pgvector`, `apps/query-api`, Query-Prompt-Templates,
+G1-Report, ACL-Test-Suite (mind. 25 Szenarien mit überlappenden Rechten/Deny-Fällen).
+
+**Akzeptanzkriterien:**
+
+- [ ] G1-Report erfüllt: ACL-Leak = 0, Recall@10 ≥ 0,85, Faithfulness ≥ 0,90,
+      Citation Precision ≥ 0,95, p95-Latenz ≤ 8 s (Referenzhardware).
+- [ ] Zwei Testnutzer mit unterschiedlichen Rechten erhalten bei identischer Frage nur
+      unterschiedliche Inhalte, wenn die Rechte es erfordern; kein ACL-Leak.
+- [ ] Unbeanntwortbare Fragen führen zu `insufficient_evidence` ohne erfundene Antwort.
+- [ ] Jede generative Antwort enthält gültige Zitate mit Dokument, Seite/Abschnitt.
+- [ ] SSE-Streaming liefert Zitate vor dem ersten Token und schließt mit `done` ab.
+- [ ] Cross-Tenant-Zugriffe werden mit 403/404 abgewiesen.
+
+**Abhängigkeiten/Risiken:** Qualität hängt stark von Chunking/Parser (H5.3) und Modellwahl ab;
+Puffer für einen Iterationszyklus einplanen. Risiko: lokale LLM-Qualität reicht nicht für G1 →
+EU-gehostete Route als Option dokumentieren, Default bleibt souverän. Reranker-Latenz auf CPU
+kann p95-Ziel gefährden → GPU-/Batch-Profil oder kleineres Modell evaluieren.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
