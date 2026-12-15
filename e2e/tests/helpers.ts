@@ -81,3 +81,17 @@ export async function cleanupWorkspace(slug: string): Promise<void> {
     await close();
   }
 }
+
+/** Meldet sich im Studio per Service-Token an (Dev-/Referenz-Login). */
+export async function loginStudio(
+  page: import('@playwright/test').Page,
+  token: string,
+): Promise<void> {
+  await page.goto('/');
+  const tokenField = page.getByLabel('Service-Token');
+  if ((await tokenField.count()) > 0) {
+    await tokenField.fill(token);
+    await page.getByRole('button', { name: 'Anmelden' }).click();
+  }
+  await page.getByText('Modular AI Platform', { exact: true }).first().waitFor();
+}
