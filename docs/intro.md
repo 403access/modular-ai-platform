@@ -102,7 +102,7 @@ flowchart TB
 | [Technische Architektur](./technische-architektur/01-systemuebersicht.md) | Systemübersicht, Konnektoren, Pipeline, Index, KI-Gateway, APIs, Self-Hosting, ADRs | Verfügbar (H4) |
 | [Validierung](./validierung/01-kundeninterviews.md) | Interviewleitfaden, Konnektor-Matrix, Evaluationsframework, Pilotierungsplan | Verfügbar (H2) |
 | [Betrieb & Compliance](./betrieb/01-deployment-topologien.md) | Deployment-Topologien, Runbooks, DSGVO-Paket, Hardening, Backup/DR | Verfügbar (H7) |
-| Go-to-Market & Förderung | Open-Core-Community, Partnerprogramm, Pricing, Anträge, Launch | Folgt in H8 |
+| [Go-to-Market & Förderung](./go-to-market/01-open-core-community.md) | Open-Core-Community, Partnerprogramm, Pricing, Anträge, Launch | Verfügbar (H8) |
 
 ## Empfohlener Einstieg
 

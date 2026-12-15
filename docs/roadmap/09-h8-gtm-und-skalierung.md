@@ -213,10 +213,67 @@ Credits tragfähig. Website-/Demo-Assets hängen von H5/H6-Releases ab → Antra
 Stufen (Cloud Program früh, Accelerator nach MVP-Demo). Risiko: Ablehnung wegen generischer
 KI-Website → Inhalte von echten Personen/Ergebnissen, keine Platzhalter.
 
+## H8.5 – EU-/DACH-Fördermittel, Launch- & Skalierungsplan
+
+**Ziel:** Die Finanzierung mehrgleisig absichern und den Markteintritt strukturiert umsetzen:
+DACH-/EU-Fördermittel für F&E und Personal, ein phasenweiser Launch mit klaren Gates und ein
+12-Monats-Plan für Pipeline, Umsatz, Team und Cash.
+
+**Umfang:**
+
+- **Förderfahrplan EU/DACH:** EXIST, ZIM, INVEST (indirekt über Investor:innen), Start-up BW/
+  L-Bank, Horizon Europe/EIC – Eignungsprüfung, Fristen, benötigte Unterlagen, Eigenanteile
+  und Beihilfefragen.
+- **Antragspaket:** Businessplan/Finanzplan, F&E-Beschreibung (Konnektoren, ACL-aware
+  Retrieval, Evaluation), Meilensteinplan, LOIs, CVs, Budget-/Personalplan.
+- **Launch-Playbook:** Phasen (Private Beta/Design-Partner → Early Access/Public Launch →
+  GA), Kanäle, Assets, Events/Webinare, Presse, Preisliste, Referenzkunden.
+- **Vertriebsprozess:** Discovery → Pilot (H2.4) → Business Case/Evaluation → Angebot →
+  Rollout; Rollen, CRM-Stufen, Angebotsvorlagen, Verhandlungsleitfaden.
+- **Funnel & KPIs:** Leads, qualifizierte Gespräche, Demos, Piloten, Piloterfolgsquote,
+  Angebote, Abschlüsse, Umsatz, CAC/Payback, Magic Number, NRR; Review-Kadenz.
+- **12-Monats-Finanz- und Skalierungsplan:** Meilensteine, Umsatzannahmen (Baseline/
+  Best/Worst), Kostenblöcke (Team, Infrastruktur, Recht, Marketing, Reisen), Fördermittel,
+  Cash-Bedarf, Runway, Hiring-Reihenfolge.
+- **Risiko- und Kommunikationsplan:** Umgang mit Verzögerungen, Alternativszenarien,
+  wöchentliches GTM-/Finanz-Review.
+
+**Lieferobjekt:** [EU-/DACH-Fördermittel, Launch & Skalierung](../go-to-market/05-eu-foerderung-und-launch.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Förderprogramme sind mit Eignung, Fristen, Unterlagen und Verantwortlichen hinterlegt.
+- [x] Launch-Phasen, Kanäle, Gates und Assets sind auf die Releases H5/H6 abgestimmt.
+- [x] Vertriebsprozess und Funnel-KPIs sind definiert und messbar.
+- [x] 12-Monats-Plan enthält Meilensteine, Umsatz-/Kostenannahmen, Förderungen und Runway.
+- [x] Alle Förder- und Umsatzannahmen sind als Planungshypothesen gekennzeichnet.
+
+**Abhängigkeiten/Risiken:** Fördermittel sind nicht planbar und decken selten 100 % der Kosten;
+die Finanzplanung muss ohne Förderung tragfähig sein. Risiko: Zu viele Förderanträge binden
+Gründungszeit → Fokus auf 2–3 passende Programme, Rest nach Traction. Launch-Verzögerungen
+durch H6/H7 → Launch-Phasen mit klaren Minimalzielen und Zwischenreleases.
+
+## Exit-Kriterien H8
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| Open-Core-Community-Strategie & DX | [Open-Core-Community](../go-to-market/01-open-core-community.md) | [x] |
+| Partnerprogramm & Zielpartner | [Partnerprogramm](../go-to-market/02-partnerprogramm.md) | [x] |
+| Preis-, Lizenz- & Angebotsmodell | [Preismodell](../go-to-market/03-preismodell.md) | [x] |
+| Google-Antragsplan & Credits-Governance | [Google-Förderantrag](../go-to-market/04-google-foerderantrag.md) | [x] |
+| EU-/DACH-Fördermittel, Launch & Skalierung | [EU-Förderung & Launch](../go-to-market/05-eu-foerderung-und-launch.md) | [x] |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H5 – MVP – Sovereign Core](./06-h5-mvp-core-plattform.md)
 - [H6 – Enterprise-Konnektoren & Governance](./07-h6-enterprise-und-governance.md)
+- [H7 – Self-Hosting, Betrieb & Compliance](./08-h7-betrieb-und-compliance.md)
 - [Editions & Packaging](../produktarchitektur/05-editions-und-packaging.md)
 - [Open-Core-Community & DX](../go-to-market/01-open-core-community.md)
+- [Partnerprogramm](../go-to-market/02-partnerprogramm.md)
+- [Preismodell](../go-to-market/03-preismodell.md)
+- [Google-Förderantrag](../go-to-market/04-google-foerderantrag.md)
+- [EU-Förderung & Launch](../go-to-market/05-eu-foerderung-und-launch.md)
+- [Förderstrategie Google](../projektueberblick/04-foerderstrategie-google.md)
+- [Pilotierungsplan](../validierung/04-pilotierungsplan.md)
