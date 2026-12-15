@@ -4,6 +4,7 @@ import {
   cleanupWorkspace,
   GATEWAY_API_KEY,
   GATEWAY_URL,
+  MOCK_ENTERPRISE_URL,
   MOCK_LLM_URL,
   QUERY_API_URL,
   queryToken,
@@ -27,6 +28,7 @@ test.describe('Full-stack API, gateway, storage and database flow', () => {
         headers: { Authorization: `Bearer ${GATEWAY_API_KEY}` },
       }),
       request.get(S3_URL),
+      request.get(`${MOCK_ENTERPRISE_URL}/healthz`),
     ]);
 
     for (const response of checks) {
@@ -47,6 +49,10 @@ test.describe('Full-stack API, gateway, storage and database flow', () => {
       status: 'ok',
       service: 'mock-llm',
       embeddingDimension: 1024,
+    });
+    expect(await checks[9]?.json()).toMatchObject({
+      status: 'ok',
+      service: 'mock-enterprise',
     });
   });
 
