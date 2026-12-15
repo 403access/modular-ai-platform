@@ -272,10 +272,79 @@ Puffer für einen Iterationszyklus einplanen. Risiko: lokale LLM-Qualität reich
 EU-gehostete Route als Option dokumentieren, Default bleibt souverän. Reranker-Latenz auf CPU
 kann p95-Ziel gefährden → GPU-/Batch-Profil oder kleineres Modell evaluieren.
 
+## H5.5 – Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme
+
+**Ziel:** Den MVP für Admins und Pilotkunden benutzbar machen, reproduzierbar ausrollen und
+formal abnehmen (Gate G1) – inklusive Release `v0.1.0`.
+
+**Umfang:**
+
+1. **Admin-Studio (Minimum, React/TypeScript):**
+   - Login über OIDC, Workspace-Übersicht mit Status/Warnungen.
+   - Quellen-Assistent: Konnektor wählen, Konfiguration, Verbindungstest, Sync starten,
+     Fortschritt/Fehler/ACL-Abdeckung sehen.
+   - Pipeline-Ansicht: Versionen, Validierung, Veröffentlichen, Lauf-Historie; YAML-Ansicht
+     und Formular für die Baseline-Knoten; Dry-Run-Vorschau.
+   - Query-Playground mit Zitaten, Quellensprung (soweit berechtigt) und Feedback.
+   - Evaluations-Report-Ansicht (G1), Benutzer-/Rollen-Basisverwaltung.
+2. **Referenz-Deployment (`deploy/compose`):**
+   - `docker-compose.yml` mit Profilen `minimal`/`core`/`local-ai`, `.env.example`,
+     Healthchecks, Volumes, Reverse Proxy (Caddy/Traefik) mit TLS.
+   - `doctor`-CLI/Befehl: prüft Ressourcen, Ports, TLS, DB-Migrationen, Erreichbarkeit.
+   - Backup-/Restore-Skripte und dokumentierter Restore-Test.
+   - Seed-/Demo-Daten und „Erste Schritte“-Anleitung (Quickstart).
+3. **Lokale KI-Option:** Compose-Profil `local-ai` mit vLLM/TEI (Embedding/Rerank/LLM) und
+   dokumentierten Mindestanforderungen; alternativ EU-Modellroute per Policy.
+4. **MVP-Abnahme (Gate G1):**
+   - Abnahmebericht mit UJ-01–UJ-05, G1-Eval-Report, Lasttest (25 parallele Queries),
+     Restore-Test, Sicherheits-Smoke (ACL-/Cross-Tenant-Tests), Installationsprotokoll
+     (frische VM, Zeitmessung).
+   - Usability-Kurztest mit 3–5 Personen (Admin + Fachbereich), Erkenntnisse dokumentiert.
+   - Offene Findings klassifiziert (Blocker/Should/Must-fix) und entschieden.
+5. **Release `v0.1.0`:**
+   - Git-Tag, Changelog, SBOM, Container-Images (amd64, optional arm64), signierte Hashes,
+     Apache-2.0-Kern, Doku-Update mit Quickstart und Betriebshinweisen.
+
+**Lieferobjekte:** `apps/studio`, `deploy/compose`, `doctor`, Backup-/Restore-Skripte,
+Quickstart-Doku, Abnahmebericht G1, Release `v0.1.0`.
+
+**Akzeptanzkriterien:**
+
+- [ ] Admin kann ohne CLI eine Quelle anbinden, Pipeline veröffentlichen und eine Frage mit
+      Zitaten im Playground stellen (UJ-01 bis UJ-03).
+- [ ] Installation auf frischer VM nach Quickstart in ≤ 1 Arbeitstag lauffähig.
+- [ ] Backup/Restore-Test erfolgreich; Daten und ACLs nach Restore konsistent.
+- [ ] Abnahmebericht G1 liegt vor; alle harten Gates erfüllt oder dokumentiert eskaliert.
+- [ ] Release `v0.1.0` ist erstellt und von außen installierbar.
+
+**Abhängigkeiten/Risiken:** H5.5 bündelt die Ergebnisse aus H5.1–H5.4; UI-Umfang muss streng
+auf die Journeys begrenzt bleiben. Risiko: Letzte Wochen werden durch UI-Politur und
+Dokumentation unterschätzt → Puffer und klare „Nice-to-have“-Liste für H6. GPU-Verfügbarkeit
+für Tests lokaler Modelle frühzeitig klären.
+
+## MVP-Abnahmecheckliste (Gate G1)
+
+| Prüfpunkt | Nachweis | Status |
+| --- | --- | --- |
+| Vier Baseline-Konnektoren funktionieren | Contract-Test-Bericht | [ ] |
+| Pipeline versioniert, validiert, wiederaufnehmbar | Integrationstests, Demo | [ ] |
+| Hybrid-Retrieval + Reranking + Zitate | G1-Report | [ ] |
+| ACL-Leak = 0, Cross-Tenant-Tests grün | ACL-Test-Suite, CI-Job | [ ] |
+| G1-Schwellenwerte erreicht | G1-Report mit Gate-Entscheidung | [ ] |
+| NFR-Basisprüfungen (Latenz, Durchsatz, Restore) | Lasttest-/Restore-Protokoll | [ ] |
+| Studio-Journeys UJ-01–UJ-05 | Abnahmebericht | [ ] |
+| Compose-Installation auf frischer VM | Installationsprotokoll | [ ] |
+| Release v0.1.0 inkl. SBOM/Changelog | Git-Tag, Release-Artefakte | [ ] |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H2 – Discovery & Validierung](./03-h2-discovery-und-validierung.md)
+- [H3 – Produktarchitektur & UX-Konzept](./04-h3-produktarchitektur-und-ux.md)
 - [H4 – Technische Architektur & ADRs](./05-h4-technische-architektur.md)
+- [H6 – Enterprise-Konnektoren & Governance](./07-h6-enterprise-und-governance.md)
+- [H7 – Self-Hosting, Betrieb & Compliance](./08-h7-betrieb-und-compliance.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
 - [Nicht-funktionale Anforderungen](../produktarchitektur/06-nfr-und-qualitaetsziele.md)
+- [User Journeys](../produktarchitektur/04-user-journeys.md)
 - [Evaluationsframework](../validierung/03-evaluationsframework.md)
