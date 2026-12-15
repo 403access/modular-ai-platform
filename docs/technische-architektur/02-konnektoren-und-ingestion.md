@@ -81,8 +81,12 @@ export const smbConnector: Connector = {
 ### 2.3 Plugin-Paketierung und Contract-Tests
 
 - Konnektoren liegen als eigene TypeScript-Pakete (`@map/connector-<type>`) mit SemVer und
-  Kompatibilitätsangabe zur SDK-Version vor; die Registry und der SDK-Vertrag sind in H5.1
-  als `packages/connector-sdk` angelegt.
+  Kompatibilitätsangabe zur SDK-Version vor; die Registry, das Contract-Test-Kit
+  (`runConnectorContract`) und der SDK-Vertrag liegen in `packages/connector-sdk`.
+- **H5.2-Umsetzung:** `connectors/smb`, `connectors/web`, `connectors/s3` und `connectors/m365`
+  implementieren den Vertrag; `sync` liefert als letztes Ereignis ein `checkpoint`-Event mit dem
+  persistierbaren Cursor. Das Contract-Kit prüft Config-Validierung, Healthcheck, Discovery,
+  Voll-Sync, Fetch, ACL-Snapshot, unveränderten Delta-Lauf, Änderungs-Upsert und Löschpropagation.
 - Enterprise-Konnektoren können als separate Container/Images ausgeliefert werden, um die
   Apache-2.0-Kernlizenz nicht zu vermischen (ADR-014).
 - Jeder Konnektor muss eine gemeinsame Contract-Test-Suite bestehen: Config-Validierung,

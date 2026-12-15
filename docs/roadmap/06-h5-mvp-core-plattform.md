@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 | **Phase** | 1 – MVP |
 | **Zeitfenster** | Wochen 5–20 (16 Wochen) |
 | **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
-| **Status** | In Umsetzung (H5.1 umgesetzt, H5.2–H5.5 geplant) |
+| **Status** | In Umsetzung (H5.1–H5.2 umgesetzt, H5.3–H5.5 geplant) |
 | **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
 
 ## Ziel
@@ -52,7 +52,7 @@ respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose 
 | ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
 | --- | --- | --- | --- | --- | --- |
 | **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen (Code-Baseline) |
-| **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Geplant |
+| **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen (Code + Contract-Tests; realer M365-Test-Tenant offen) |
 | **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Geplant |
 | **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Geplant |
 | **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Geplant |
@@ -198,17 +198,50 @@ sodass weitere Konnektoren in H6 ohne Eingriff in Kernmodule ergänzt werden kö
 7. **Contract-Tests:** Test-Container/Test-Server (Samba, S3-kompatibler Speicher wie SeaweedFS, lokaler HTTP-Server, Graph-Mock)
    für Voll-Sync, Delta, Löschung, ACL, Fehlerfälle, Idempotenz.
 
+**Umsetzungsstand H5.2 (Code-PR):**
+
+- `packages/connector-sdk`: erweitertes Protokoll (`checkpoint`-Events, `skipped`-Events,
+  `resolved`-Flag für ACL-Referenzen), `fetchWithRetry` inkl. `Retry-After`, Pfad-Glob-Filter,
+  `runConnectorContract`-Contract-Kit und Registry.
+- `connectors/smb`: `@marsaud/smb2`-Transport, Pfadnormalisierung, Include-/Exclude-Globs,
+  Scan-Delta, SID-basierte ACL-Snapshots (`sid:…`, `resolved: false` ⇒ `partial`). Ohne
+  ACL-Provider liefert der Connector fail-closed `partial` mit `entries=[]`.
+- `connectors/web`: SSRF-Schutz (IPv4/IPv6, IPv4-gemappte Adressen, Metadaten/Link-Local auch bei
+  `allowPrivateNetwork` blockiert), Host-Allowlist, Redirect-Prüfung pro Hop, `robots.txt` mit
+  Longest-Match, ETag/Hash-Delta, maxPages/maxDepth/maxBytesPerPage; Löschung nur bei vollständigem,
+  fehlerfreiem Crawl; `allowPrivateNetwork` wird in `NODE_ENV=production` abgelehnt.
+- `connectors/s3`: AWS SDK v3, paginiertes `ListObjectsV2`, Prefix-Filter, ETag-/Größen-/Zeit-Delta,
+  Löschpropagation, Größenlimit, Prefix-ACL (`publicPrefixes` → `everyone`,
+  `defaultPrincipalRefs` → internal, sonst `partial`).
+- `connectors/m365`: OAuth2 Client Credentials mit Token-Cache, Graph-Delta pro Drive
+  (`nextLink`/`deltaLink`), Item-Permissions-Mapping (User/Gruppen/anonym/organisation; nicht
+  auflösbare Freigaben ⇒ `partial`), 429-`Retry-After`, Größen-/Typ-Mapping.
+- **Drizzle-Persistenz:** Tabellen `sources` und `sync_runs` (Migration `0001`) mit
+  `SourceRepository` (Drizzle-Implementierung + In-Memory-Testdouble); Quellen- und
+  Sync-Endpunkte in der Control API inkl. Katalog, Verbindungstest, Sync-Report, Cursor,
+  Sync-Historie und Löschen.
+- **Studio & E2E:** Konnektoren-Tab im Studio; Playwright-E2E prüft den S3-Konnektor gegen echtes
+  SeaweedFS sowie den Web-Konnektor gegen die Nginx-Fixture-Seite inklusive `robots.txt`.
+
 **Lieferobjekte:** `packages/connector-sdk`, `connectors/smb`, `connectors/web`,
-`connectors/s3`, `connectors/m365`, Contract-Test-Suite, API-Endpunkte für Quellen/Sync.
+`connectors/s3`, `connectors/m365`, Contract-Test-Kit, Drizzle-Migration `0001` + Repositories,
+API-Endpunkte für Quellen/Sync, Studio-Konnektoren-Tab, E2E-Tests.
 
 **Akzeptanzkriterien:**
 
-- [ ] Jeder Baseline-Konnektor besteht die Contract-Tests (vollständig, Delta, Löschung, ACL).
-- [ ] SMB-ACLs werden als `Principal`-Referenzen gespeichert; nicht auflösbare SIDs führen zu
-      `acl_status=partial` (Dokument nicht abfragbar).
-- [ ] Web-Crawler blockiert private/link-local/Metadaten-IPs und respektiert Größenlimits.
+- [x] Jeder Baseline-Konnektor besteht die Contract-Tests (vollständig, Delta, Löschung, ACL)
+      gegen seine Testumgebung (Web: lokaler HTTP-Server, S3: Fake-Client + echtes SeaweedFS im
+      E2E, SMB: Fake-Transport, M365: Mock-Graph inkl. 429-Retry).
+- [x] SMB-ACLs werden als `Principal`-Referenzen (`sid:…`) gespeichert; nicht auflösbare SIDs
+      führen zu `acl_status=partial` (Dokument nicht abfragbar).
+- [x] Web-Crawler blockiert private/link-local/Metadaten-IPs und respektiert Größen- und
+      Seitenlimits.
 - [ ] M365-Sync läuft mit einem Test-Tenant und dokumentierten App-Berechtigungen.
-- [ ] Ein zweiter Sync-Lauf mit unveränderten Daten erzeugt keine neuen Versionen/Chunks.
+      **Status:** Mock-Graph-Contract-Tests grün (Token-Cache, Delta-Paginierung, Permissions,
+      429-Retry); ein realer Microsoft-365-Test-Tenant mit `Sites.Read.All`/`Files.Read.All`
+      steht noch aus (H6.1/Partnerzugang).
+- [x] Ein zweiter Sync-Lauf mit unveränderten Daten erzeugt keine neuen Versionen/Chunks
+      (Delta-/Unverändert-Tests je Konnektor und Sync-API-Test mit `upsert=0`).
 
 **Abhängigkeiten/Risiken:** M365-Berechtigungssemantik ist komplex (Vererbung, „shared with“,
 Gruppen); im MVP werden nicht auswertbare Fälle bewusst fail-closed behandelt. SMB-Tests

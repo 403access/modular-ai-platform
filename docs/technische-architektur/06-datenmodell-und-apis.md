@@ -65,6 +65,11 @@ erDiagram
 | **outbox_event** | Zuverlässige Ereignisweiterleitung | `id`, `tenant_id`, `aggregate_type`, `aggregate_id`, `event_type`, `payload` (JSONB), `created_at`, `processed_at`, `attempts` | in derselben Transaktion wie Datenänderung |
 | **job** | Durable Job-Queue | `id`, `tenant_id`, `queue`, `job_type`, `payload`, `status`, `dedupe_key`, `run_after`, `attempts`, `max_attempts`, `locked_by`, `locked_at` | `FOR UPDATE SKIP LOCKED`; Dead-Letter nach `max_attempts` |
 
+> **Umsetzungsstand H5.2:** `tenants`, `sources` und `sync_runs` sind als Drizzle-Tabellen in
+> `packages/db/src/schema.ts` implementiert (Migrationen `0000` und `0001`). `sources.config` enthält
+> ausschließlich nicht-geheime Einstellungen und Secret-Referenzen (`env:NAME`), niemals aufgelöste
+> Secrets. Weitere Entitäten (Principals, Dokumente, Chunks, Jobs, Audit) folgen in H5.3/H6.3.
+
 ### 1.3 Mandantentrennung im Schema
 
 - Jede mandantenbezogene Tabelle hat `tenant_id NOT NULL` und einen Index mit `tenant_id`
@@ -114,6 +119,13 @@ erDiagram
 | Methode & Pfad | Zweck | Rolle/Scope | Idempotent |
 | --- | --- | --- | --- |
 | `GET /api/v1/workspaces` | Workspaces auflisten (Drizzle/PostgreSQL; H5.1-Baseline) | Admin, Builder, Auditor (lesen) | – |
+| `GET /api/v1/connectors` | Registrierte Konnektoren + Fähigkeiten (ACL, Delta, Principals) | Admin, Builder | – |
+| `GET/POST /api/v1/workspaces/{ws}/sources` | Quellen auflisten/anlegen (Drizzle `sources`; H5.2) | Admin, Builder | ja (Key) |
+| `DELETE /api/v1/workspaces/{ws}/sources/{id}` | Quelle löschen (kaskadiert Sync-Läufe) | Admin | ja |
+| `POST /api/v1/workspaces/{ws}/sources/{id}/test` | Konfiguration + Healthcheck des Konnektors | Admin, Builder | ja |
+| `POST /api/v1/workspaces/{ws}/sources/{id}/sync` | Sync ausführen (`mode=delta|full`), Report + Cursor persistieren | Admin, Builder, API-Client (`sources:sync`) | ja |
+| `GET /api/v1/workspaces/{ws}/sources/{id}/sync-runs` | Letzte Sync-Läufe der Quelle | Admin, Builder, Auditor | – |
+| `GET /api/v1/workspaces/{ws}/sync-runs/{runId}` | Sync-Report (Zähler, ACL-Abdeckung, Fehler, Dauer) | Admin, Builder, Auditor | – |
 | `GET /api/v1/workspaces/{ws}` | Workspace-Info, Edition, Status | Admin, Auditor (lesen) | – |
 | `GET/POST /api/v1/workspaces/{ws}/sources` | Quellen auflisten/anlegen | Admin, Builder | ja (Key) |
 | `POST /api/v1/workspaces/{ws}/sources/{id}/test` | Verbindungstest | Admin, Builder | ja |
