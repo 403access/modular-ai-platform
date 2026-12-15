@@ -142,9 +142,55 @@ ein eigenes, offenes Testverfahren ersetzt.
 Kundendaten dürfen nur mit Einwilligung und in isolierter Umgebung verwendet werden. Gefahr
 der Überanpassung an kleine Testsets → getrennte Dev-/Holdout-Sets und regelmäßige Rotation.
 
+## H2.4 – Pilotierungs- & Validierungsplan
+
+**Ziel:** Einen standardisierten 6–8-Wochen-Pilot definieren, mit dem Design-Partner die
+Plattform an realen Quellen testen, Qualität belegen und eine fundierte Go/No-Go-Entscheidung
+für Enterprise-Funktionen treffen.
+
+**Vorgehen:**
+
+1. **Pilot-Steckbrief:** ein Fachbereich, 1–2 Quellen, 10–25 Nutzer, klar abgegrenzter
+   Dokumentenumfang (z. B. 1.000–5.000 Dokumente), definierte Fragen.
+2. **Phasenplan:** Setup & Freigaben → Ingestion → Evaluation & Tuning → Nutzertest →
+   Abschlussbericht mit Go/No-Go.
+3. **Rollen & Verantwortlichkeiten:** Kundensponsor, Projektleitung, IT/Admin, Datenschutz,
+   Product Owner, Solution Engineer.
+4. **Datenschutz & Verträge:** Pilotvereinbarung, AVV, TOMs, Einwilligungen, ggf. DSFA-Check,
+   Löschkonzept nach Pilotende.
+5. **Erfolgs- und Abbruchkriterien:** messbar, an das Evaluationsframework (H2.3) gekoppelt.
+
+**Lieferobjekt:** [Pilotierungs- & Validierungsplan](../validierung/04-pilotierungsplan.md)
+(`docs/validierung/04-pilotierungsplan.md`).
+
+**Akzeptanzkriterien:**
+
+- [x] Ein Pilot ist mit dem Dokument ohne weitere Konzeptarbeit startfähig.
+- [x] Erfolgskriterien verweisen auf konkrete Metriken und Schwellenwerte aus H2.3.
+- [x] Datenschutz-, Vertrags- und Löschthemen sind vor Beginn geklärt.
+- [x] Ein Abbruch-/Nachsteuerungsprozess ist definiert.
+
+**Abhängigkeiten/Risiken:** Der Pilot hängt von H5 (MVP) und der Verfügbarkeit einer Testumgebung
+beim Kunden ab. Risiko: Zu breiter Scope im Pilot → Begrenzung auf zwei Quellen und einen
+Fachbereich; Erweiterungen erst nach Gate G1.
+
+## Exit-Kriterien H2
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| 12+ Interviews vorbereitet und auswertbar | Interviewleitfaden, Scoring, Synthese-Template in H2.1 | [x] |
+| Konnektor-Priorisierung abgestimmt | Konnektor-Matrix in H2.2 | [x] |
+| Evaluationsframework mit Schwellenwerten | H2.3-Dokument inkl. Gate-Definitionen | [x] |
+| Startfähiger Pilotplan | H2.4-Dokument inkl. Rollen, Datenschutz, Erfolgskriterien | [x] |
+| Gate-G0-Entscheidungsvorlage | Synthese + Architektur-/Scope-Beschluss in H3/H4 | [ ] (G0 nach H4) |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H1 – Fundament, Strategie & Positionierung](./02-h1-fundament-und-strategie.md)
+- [Interviewleitfaden](../validierung/01-kundeninterviews.md)
+- [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
+- [Evaluationsframework](../validierung/03-evaluationsframework.md)
+- [Pilotierungsplan](../validierung/04-pilotierungsplan.md)
 - [Projektüberblick](../intro.md)
 - [Risiken & Annahmen](../projektueberblick/05-risiken-und-annahmen.md)

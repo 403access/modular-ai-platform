@@ -100,7 +100,7 @@ flowchart TB
 | Sub-Level-Roadmaps | Je High-Level-Item eine Seite mit Sub-Tasks, Lieferobjekten und Exit-Kriterien | H1–H8 |
 | Produktarchitektur | Module, Rollen, Journeys, Editions, nicht-funktionale Anforderungen | Folgt in H3 |
 | Technische Architektur | Systemübersicht, Konnektoren, Pipeline, Index, KI-Gateway, APIs, Self-Hosting, ADRs | Folgt in H4 |
-| Validierung | Interviewleitfaden, Konnektor-Matrix, Evaluationsframework, Pilotierungsplan | Folgt in H2 |
+| [Validierung](./validierung/01-kundeninterviews.md) | Interviewleitfaden, Konnektor-Matrix, Evaluationsframework, Pilotierungsplan | Verfügbar (H2) |
 | Betrieb & Compliance | Deployment-Topologien, Runbooks, DSGVO-Paket, Hardening, Backup/DR | Folgt in H7 |
 | Go-to-Market & Förderung | Open-Core-Community, Partnerprogramm, Pricing, Anträge, Launch | Folgt in H8 |
 
