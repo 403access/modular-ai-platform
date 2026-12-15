@@ -1,0 +1,73 @@
+/**
+ * Globale Styles für die Modular-AI-Platform-Dokumentation.
+ * Die Markenfarben sind bewusst zurückhaltend: dunkles Navy, Teal und Himmelblau.
+ */
+
+:root {
+  --ifm-color-primary: #0f6f8f;
+  --ifm-color-primary-dark: #0d607c;
+  --ifm-color-primary-darker: #0c5a74;
+  --ifm-color-primary-darkest: #0a4a60;
+  --ifm-color-primary-light: #1681a4;
+  --ifm-color-primary-lighter: #1b8aad;
+  --ifm-color-primary-lightest: #2ea3c7;
+  --ifm-font-family-base: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --ifm-font-family-monospace: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+  --ifm-heading-font-weight: 700;
+  --ifm-code-font-size: 92%;
+  --ifm-navbar-shadow: 0 1px 0 rgba(15, 23, 42, 0.08);
+  --docusaurus-highlighted-code-line-bg: rgba(15, 111, 143, 0.1);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #38bdf8;
+  --ifm-color-primary-dark: #1eaeea;
+  --ifm-color-primary-darker: #14a4e0;
+  --ifm-color-primary-darkest: #0e86b8;
+  --ifm-color-primary-light: #56c7fa;
+  --ifm-color-primary-lighter: #6ccdfb;
+  --ifm-color-primary-lightest: #a4e0fd;
+  --ifm-background-color: #0b1220;
+  --ifm-background-surface-color: #0f172a;
+  --docusaurus-highlighted-code-line-bg: rgba(56, 189, 248, 0.14);
+}
+
+.navbar__title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.markdown h1:first-child {
+  font-size: clamp(1.9rem, 3vw, 2.45rem);
+  letter-spacing: -0.025em;
+}
+
+.markdown h2 {
+  margin-top: 2.4rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.markdown table {
+  display: table;
+  width: 100%;
+}
+
+.markdown table th {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.theme-doc-markdown blockquote {
+  border-left-color: var(--ifm-color-primary);
+  background: var(--ifm-color-emphasis-100);
+  padding: 0.75rem 1rem;
+  border-radius: 0 0.4rem 0.4rem 0;
+}
+
+.menu__link {
+  font-size: 0.92rem;
+}
+
+.footer {
+  --ifm-footer-background-color: #08172c;
+}
