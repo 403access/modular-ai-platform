@@ -6,6 +6,7 @@ import {
   databaseUrl,
   dedupeKeyForIngest,
   documents,
+  feedback,
   indexGenerations,
   jobs,
   mapAclForIndex,
@@ -13,6 +14,7 @@ import {
   pipelineRuns,
   pipelines,
   pipelineVersions,
+  queryLogs,
   tenants,
   toWorkspaceRecord,
 } from '../src';
@@ -71,6 +73,8 @@ describe('H5.3 ingestion schema and ACL/queue helpers', () => {
     expect(getTableName(pipelines)).toBe('pipelines');
     expect(getTableName(pipelineVersions)).toBe('pipeline_versions');
     expect(getTableName(indexGenerations)).toBe('index_generations');
+    expect(getTableName(queryLogs)).toBe('query_log');
+    expect(getTableName(feedback)).toBe('feedback');
     expect(Object.keys(getTableColumns(jobs))).toEqual(
       expect.arrayContaining([
         'id',
@@ -170,5 +174,34 @@ describe('H5.3 ingestion schema and ACL/queue helpers', () => {
     expect(first).toBe(dedupeKeyForIngest('source-1', { ...ref }));
     expect(dedupeKeyForIngest('source-2', ref)).not.toBe(first);
     expect(dedupeKeyForIngest('source-1', { ...ref, contentHash: 'hash-2' })).not.toBe(first);
+  });
+});
+
+describe('H5.4 query log and feedback schema', () => {
+  test('query_log stores metadata without raw content columns; feedback references query_log', () => {
+    const queryColumns = Object.keys(getTableColumns(queryLogs));
+    expect(queryColumns).toEqual(
+      expect.arrayContaining([
+        'id',
+        'tenantId',
+        'userId',
+        'queryHash',
+        'filters',
+        'answerMode',
+        'status',
+        'statusDetail',
+        'latencyMs',
+        'tokenUsage',
+        'modelRoute',
+        'citationIds',
+        'retrieval',
+        'traceId',
+      ]),
+    );
+    expect(queryColumns).not.toContain('query');
+    expect(queryColumns).not.toContain('answer');
+    expect(Object.keys(getTableColumns(feedback))).toEqual(
+      expect.arrayContaining(['tenantId', 'queryLogId', 'userId', 'rating', 'comment']),
+    );
   });
 });

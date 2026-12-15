@@ -22,6 +22,8 @@ async function main(): Promise<void> {
     'pipeline_versions',
     'pipeline_runs',
     'index_generations',
+    'query_log',
+    'feedback',
   ];
   const missingTables: string[] = [];
   try {
