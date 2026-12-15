@@ -83,6 +83,43 @@ für jeden Betriebsmodus – von der Pilot-VM bis zum HA-Cluster und Air-Gapped-
 Storage-Klassen, Netzwerk-Policies) → Referenzannahmen dokumentieren. Risiko: Kapazitätsformeln
 weichen in Realität ab → Benchmarkwerte aus H5.5/H6.5 einsetzen und regelmäßig aktualisieren.
 
+## H7.2 – SRE-Betriebsmodell, Observability & Runbooks
+
+**Ziel:** Einen reproduzierbaren, messbaren und stresserprobten Betrieb etablieren: klare
+Verantwortlichkeiten, SLOs mit Error-Budget-Policy, wirksame Alarme und Runbooks, die im
+Ernstfall funktionieren.
+
+**Umfang:**
+
+- **Betriebsmodell:** Rollen (Service Owner, Platform Engineer, On-Call, Incident Commander,
+  Communications Lead, Scribe), On-Call-/Eskalationsregeln, Service-Katalog mit Ownership.
+- **SLOs & Error-Budget-Policy:** Übernahme/Kalibrierung der SLOs aus H4.7, Burn-Rate-Alarme,
+  Release-Stopp bei ausgeschöpftem Budget.
+- **Incident-Management:** Schweregrade SEV1–SEV4, Reaktionszeiten, Kommunikationswege,
+  Statusmeldungen, blameless Postmortem innerhalb von 5 Arbeitstagen.
+- **Runbook-Bibliothek:** mindestens zehn Runbooks für die häufigsten/kritischsten Störungen
+  (Query-Ausfall, Latenz, ACL-Sync, Ingestion-Rückstau, Gateway/Modellroute, DB-Speicher,
+  Zertifikate, Sicherheitsvorfall, Backup-Fehler, Upgrade-Rollback).
+- **Änderungs- und Wartungsmanagement:** Change-Klassen, Wartungsfenster, Kommunikation,
+  Rollback-Kriterien.
+- **Kapazitäts- und Toil-Management:** monatlicher Kapazitätsreview (Wachstum, Queue-Tiefe,
+  Kosten), Toil-Erfassung und Automatisierung.
+- **Übungen:** Alarmtests, Game-Day/Restore-Übung, Postmortem-Aktionstracking.
+
+**Lieferobjekt:** [SRE-Betriebsmodell & Runbooks](../betrieb/02-sre-und-runbooks.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jeder kritische Alarm hat ein Runbook mit Diagnose, Sofortmaßnahme und Eskalation.
+- [x] SLOs, Error-Budget-Policy und Incident-Schweregrade sind definiert.
+- [x] Runbooks werden durch Alarmtests und mindestens eine Betriebsübung validiert.
+- [x] Postmortem-Prozess und Aktionstracking sind beschrieben.
+- [x] Kundenkommunikations-Templates für Störungen liegen vor.
+
+**Abhängigkeiten/Risiken:** Runbooks müssen nach jedem Incident und jedem Release aktualisiert
+werden. Risiko: Kleines Team mit On-Call-Belastung → klare Eskalation, Bereitschaftsregelung
+und Automatisierung wiederkehrender Aufgaben.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -90,3 +127,5 @@ weichen in Realität ab → Benchmarkwerte aus H5.5/H6.5 einsetzen und regelmä�
 - [H6 – Enterprise-Konnektoren & Governance](./07-h6-enterprise-und-governance.md)
 - [Self-Hosting & Betrieb](../technische-architektur/07-self-hosting-und-betrieb.md)
 - [Deployment-Topologien](../betrieb/01-deployment-topologien.md)
+- [SRE & Runbooks](../betrieb/02-sre-und-runbooks.md)
+- [Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md)
