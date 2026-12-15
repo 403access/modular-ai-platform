@@ -93,6 +93,46 @@ der offene Kern muss ohne Enterprise-Lizenz nutzbar sein. Risiko: Geringe Beteil
 Fokus auf Nischen-Content (DACH-DMS, ACL-aware RAG, souveräne KI) und Partner-Community;
 Supportlast durch Community → klare SLAs, Discussions statt 1:1-Support.
 
+## H8.2 – Partner-, Berater- & Integratoren-Programm
+
+**Ziel:** DACH-Systemhäuser, DocuWare-/Microsoft-/DATEV-/SAP-Integratoren und Beratungen als
+Multiplikatoren gewinnen, die Kundenprojekte mit der Plattform planen, umsetzen und betreiben.
+
+**Umfang:**
+
+- **Partnertypen:** Referral-Partner, Implementation-/Consulting-Partner, Technology-/Connector-
+  Partner, Managed-Service-/OEM-Partner.
+- **Tier-Modell (Hypothese):** Registered → Certified → Premier; Anforderungen an
+  Zertifizierungen, Projekte, Referenzen und Umsatz.
+- **Leistungen:** Demo-/Entwicklungslizenzen, Schulungen/Zertifizierung, Enablement-Material,
+  Lead-Sharing, Deal-Registrierung, technischer Tier-2/3-Support, Margen/Rabatte,
+  Co-Marketing, Zugang zu Roadmap-/Beta-Programmen.
+- **Ökonomie (Hypothesen):** Partnerlizenz + Umsatzbeteiligung bzw. Endkundenrabatte;
+  Dienstleistungserlöse verbleiben beim Partner; OEM-Regeln.
+- **Enablement:** 2-tägige technische Zertifizierung (Architektur, ACL, Pipelines, Betrieb),
+  Vertriebs-Schulung, Sandbox mit Demo-Daten, Projektvorlagen/Blueprints, Angebots-Templates.
+- **Zielpartnerliste DACH:** 5–8 konkrete Kandidaten (DocuWare-Integratoren,
+  Microsoft-365-/Copilot-Partner, Systemhäuser mit KI-/Data-Praxis, Datenschutz-/Compliance-
+  Beratungen); Ansprache über Netzwerk, Events und gezielte Outbound-Kampagne.
+- **Governance:** Partnervertrag, jährlicher Partner-Review (QBR), Konfliktregeln für
+  Direktgeschäft, Lead-Registrierung mit Schutzfrist, Qualitätsstandards für
+  Kundenzufriedenheit.
+
+**Lieferobjekt:** [Partner-, Berater- & Integratoren-Programm](../go-to-market/02-partnerprogramm.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Partnertypen, Tiers, Leistungen und Pflichten sind eindeutig beschrieben.
+- [x] Ökonomie-Hypothesen (Rabatte/Margen/Umsatzbeteiligung) sind mit Beispielrechnung belegt.
+- [x] Enablement-Paket (Zertifizierung, Sandbox, Templates) ist definiert.
+- [x] 5+ Zielpartner in DACH sind identifiziert; Anspracheplan und Partnervertragsentwurf liegen vor.
+- [x] Support-Modell (Tier 1 Partner, Tier 2/3 Hersteller) und Eskalationswege sind geklärt.
+
+**Abhängigkeiten/Risiken:** Partner brauchen eine stabile, dokumentierte Plattform (H5/H6) und
+klare Lizenz-/Preisbedingungen (H8.3). Risiko: Partner verkaufen zu früh zu komplexe Projekte →
+Zertifizierung und klare Projekt-Scope-Guides; Konflikt Direktvertrieb vs. Partner →
+Regeln für Deal-Registrierung und Bestandskundenschutz.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
