@@ -1,0 +1,5 @@
+{
+  "parser": "csv",
+  "docType": "document",
+  "mustContain": ["Lieferant | Betrag | Datum", "Beispiel GmbH | 5000 | 15.03.2027"]
+}

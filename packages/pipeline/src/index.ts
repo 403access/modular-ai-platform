@@ -1,3 +1,5 @@
+export * from './ingestion';
+
 import { err, ok, type Result } from '@map/core';
 import {
   orderPipelineNodes,

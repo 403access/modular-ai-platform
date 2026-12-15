@@ -1,0 +1,15 @@
+{
+  "parser": "linkedom-html",
+  "metadata": {
+    "title": "Rahmenvertrag 2026",
+    "language": "de",
+    "docType": "contract",
+    "dates": ["2027-12-31"]
+  },
+  "sections": ["Rahmenvertrag 2026", "2. Zahlungsbedingungen"],
+  "mustContain": [
+    "zwölf Monatsentgelte",
+    "30 Tage | 5.000 EUR",
+    "Kündigung drei Monate vor Ablauf."
+  ]
+}

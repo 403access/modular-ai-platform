@@ -9,14 +9,21 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "dry-run": "bun run src/cli.ts"
   },
   "dependencies": {
     "@map/core": "workspace:*",
     "@map/domain": "workspace:*",
+    "linkedom": "^0.18.15",
+    "mammoth": "^1.13.1",
+    "unpdf": "^3.1.0",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5"
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.12",
+    "pdf-lib": "^1.17.1"
   }
 }
