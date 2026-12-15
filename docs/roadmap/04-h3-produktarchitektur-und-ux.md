@@ -8,4 +8,72 @@ description: Sub-Level-Roadmap für H3 – Produktarchitektur, Rollen, User Jour
 
 # H3 – Produktarchitektur & UX-Konzept
 
-> **Status:** Platzhalter. Die vollständige Sub-Level-Roadmap wird im Pull Request zu H3 ergänzt.
+| Merkmal | Ausprägung |
+| --- | --- |
+| **Phase** | 0 – Fundierung |
+| **Zeitfenster** | Wochen 3–8 |
+| **Abhängigkeiten** | H1, H2 (laufend) |
+| **Status** | Abgeschlossen (Dokumentations-PR H3) |
+| **PR-Titel** | `docs(h3): Produktarchitektur und UX-Konzept` |
+
+## Ziel
+
+H3 übersetzt das Zielbild in eine konkrete Produktstruktur: Welche Module und Fähigkeiten hat
+die Plattform, wer darf was, wie erleben Admins, Builder und Anwender die Kernabläufe, welche
+Editions und welches Open-Core-Modell finanzieren das Vorhaben, und welche nicht-funktionalen
+Anforderungen muss das Produkt erfüllen?
+
+## Exit-Kriterien
+
+- Produktarchitektur und Module sind als Fähigkeitslandkarte dokumentiert und von der
+  technischen Architektur (H4) abgegrenzt.
+- Rollen-, Mandanten- und Berechtigungskonzept definiert ACL-Vererbung, Rollen und Audit.
+- Fünf Kern-User-Journeys sind mit Schritten, UX-Anforderungen und Erfolgsmetriken beschrieben.
+- Open-Core-/Editions-Modell trennt Community, Enterprise und Partner klar.
+- NFRs enthalten messbare Qualitätsziele und sind mit dem Evaluationsframework (H2.3) verzahnt.
+
+## Sub-Level-Roadmap
+
+| ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
+| --- | --- | --- | --- | --- | --- |
+| **H3.1** | Produktarchitektur, Module & Fähigkeitslandkarte | Produktarchitektur, Module/Fähigkeiten, Control-Plane-/Data-Plane-Schnitt | Jedes Modul hat Zweck, Kernfähigkeiten, MVP-/Enterprise-Umfang und Abhängigkeiten. | 3 PT | Abgeschlossen |
+| **H3.2** | Rollen-, Mandanten- & Berechtigungskonzept | Rollenmatrix, ACL-Fluss, Mandantenisolation, Audit-Ereignisse | Jede Rolle hat klare Rechte; ACL-Erzwingung ist als Fail-Closed-Prinzip beschrieben. | 3 PT | Abgeschlossen |
+| **H3.3** | Kern-User-Journeys & Builder-UX | Fünf Journeys mit Schritten, UX-Anforderungen und Metriken | Jede Journey ist ohne Architekturvorwissen nachvollziehbar und testbar. | 3 PT | Abgeschlossen |
+| **H3.4** | Editions-, Open-Core- & Packaging-Modell | Community/Enterprise/Partner-Umfang, Lizenz- und Preishypothesen | Grenze zwischen offenem Kern und kommerziellen Funktionen ist begründet. | 2 PT | Abgeschlossen |
+| **H3.5** | Nicht-funktionale Anforderungen & Produktqualität | NFR-Katalog mit Zielwerten, Prüfmethode und Gates | Jede NFR ist messbar oder eindeutig prüfbar; Gates sind G0–G3 zugeordnet. | 3 PT | Abgeschlossen |
+
+## H3.1 – Produktarchitektur, Module & Fähigkeitslandkarte
+
+**Ziel:** Eine gemeinsame Produktstruktur schaffen, die erklärt, aus welchen Bausteinen die
+Plattform besteht, wie sie zusammenspielen und was davon in welcher Edition enthalten ist.
+
+**Umfang:**
+
+- Produktarchitektur mit vier Kernschichten (Konnektoren & Ingestion, Indexierungs-Pipeline,
+  KI-Gateway & Governance, Deployment & Self-Hosting) und Querschnittsmodulen (Identity/Policy,
+  Studio, Evaluation/Observability, Fleet Management).
+- Trennung von **Control Plane** (Konfiguration, Katalog, Policies, Studio) und **Data Plane**
+  (Ingestion-Worker, Index, Retrieval, Gateway-Aufrufe).
+- Modulkatalog M1–M10 mit Fähigkeiten, MVP-/Enterprise-Umfang, Abhängigkeiten und
+  produktspezifischen Designregeln.
+- Kernkonzepte und Vokabular: Workspace/Mandant, Quelle, Konnektor, Pipeline-Spezifikation,
+  Indexprofil, Query-Profil, Modell-Policy, Zitat, Evaluationssuite.
+
+**Lieferobjekte:** [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md),
+[Module & Fähigkeiten](../produktarchitektur/02-module-und-faehigkeiten.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Die vier Schichten aus dem Projektbriefing sind vollständig abgebildet.
+- [x] Control Plane und Data Plane sind klar getrennt und ihre Kommunikationswege benannt.
+- [x] Jedes Modul hat einen eindeutigen Zweck und eine Abgrenzung zu Nachbarmodulen.
+- [x] MVP- und Enterprise-Fähigkeiten sind je Modul unterscheidbar.
+
+**Abhängigkeiten/Risiken:** Die Modulgrenzen werden in H4 in konkrete Komponenten und APIs
+übersetzt. Risiko: Zu breite Moduldefinition im MVP → Fähigkeitsmatrix priorisiert bewusst.
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H2 – Discovery & Validierung](./03-h2-discovery-und-validierung.md)
+- [Projektübersicht](../intro.md)

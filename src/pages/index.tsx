@@ -200,7 +200,7 @@ export default function Home(): ReactNode {
                 <strong>Roadmap</strong>
                 <span>High-Level-Roadmap mit acht Initiativen und Sub-Roadmaps pro Initiative.</span>
               </Link>
-              <Link className={styles.docCard} to="/docs/roadmap/h3-produktarchitektur-und-ux">
+              <Link className={styles.docCard} to="/docs/produktarchitektur/produktarchitektur">
                 <span className={styles.docCardKicker}>Produkt</span>
                 <strong>Produktarchitektur</strong>
                 <span>Module, Rollen, User Journeys, Editions und nicht-funktionale Anforderungen.</span>

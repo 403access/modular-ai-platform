@@ -98,7 +98,7 @@ flowchart TB
 | [Projektüberblick](./projektueberblick/01-problem-und-vision.md) | Problem, Vision, Zielkunden, Markt, Förderstrategie, Risiken, Glossar | In Ausarbeitung (H1) |
 | [High-Level-Roadmap](./roadmap/01-high-level-roadmap.md) | Acht Initiativen (H1–H8), Phasen, Meilensteine, Abhängigkeiten | In Ausarbeitung (H1) |
 | Sub-Level-Roadmaps | Je High-Level-Item eine Seite mit Sub-Tasks, Lieferobjekten und Exit-Kriterien | H1–H8 |
-| Produktarchitektur | Module, Rollen, Journeys, Editions, nicht-funktionale Anforderungen | Folgt in H3 |
+| [Produktarchitektur](./produktarchitektur/01-produktarchitektur.md) | Module, Rollen, Journeys, Editions, nicht-funktionale Anforderungen | Verfügbar (H3) |
 | Technische Architektur | Systemübersicht, Konnektoren, Pipeline, Index, KI-Gateway, APIs, Self-Hosting, ADRs | Folgt in H4 |
 | [Validierung](./validierung/01-kundeninterviews.md) | Interviewleitfaden, Konnektor-Matrix, Evaluationsframework, Pilotierungsplan | Verfügbar (H2) |
 | Betrieb & Compliance | Deployment-Topologien, Runbooks, DSGVO-Paket, Hardening, Backup/DR | Folgt in H7 |
