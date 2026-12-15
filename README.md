@@ -1,14 +1,15 @@
 # Modular AI Platform
 
 Souveräne Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage für Europa –
-als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.4-Baseline
+als **Bun-/TypeScript-Monorepo** mit Docusaurus-Dokumentation, lauffähigem H5.5-MVP-Baseline
 und CI-Gates.
 
 - **Dokumentation:** <https://403access.github.io/modular-ai-platform/>
 - **Status:** H5.1 Engineering Baseline, H5.2 Connector-SDK/Baseline-Konnektoren (SMB, Web, S3, M365
-  read-only), H5.3 Ingestion & Pipeline-Runner und H5.4 Hybrid-Index & Query-API (pgvector-HNSW,
-  tsvector/GIN, RRF, Reranking, ACL-Fail-Closed, Zitate, SSE, Feedback, G1-Baseline) sind umgesetzt.
-  Der H5.5-Admin-Ausbau, echte lokale Modelle und die formale Abnahme stehen noch aus.
+  read-only), H5.3 Ingestion & Pipeline-Runner, H5.4 Hybrid-Index & Query-API und H5.5 Admin-Studio
+  & Referenz-Deployment (Compose-Profile, Doctor, Backup/Restore, Demo-Seed, Quickstart) sind als
+  Code-Baseline umgesetzt. Frische-VM-Installationsprotokoll, Usability-Test mit 3–5 Personen und
+  formale G1-Abnahme mit realen Modellen stehen als Betriebsaufgaben aus.
 
 ## Tech-Stack
 
@@ -63,6 +64,7 @@ apps/
   web/                  React + Vite + shadcn/ui + TanStack Query + Zustand (Studio)
   control-api/          Hono-Control-Plane: System-Info, Workspaces, Quellen/Sync, Pipelines/Dry-Run
   query-api/            Hono-Query-Plane: Auth, Hybrid-Retrieval, Reranking, Zitate, SSE, Feedback
+  web/                  Admin-Studio: Login (Service-Token/OIDC-PKCE), Quellen-Assistent, Pipelines, Playground, Evaluation, Mitglieder
   worker/               Bun-Worker: Postgres-Queue-Consumer (SKIP LOCKED), Heartbeats, Ingestion-Pipeline
   mock-llm/             Deterministischer OpenAI-kompatibler Mock (Chat, Embeddings, Rerank)
 connectors/
@@ -88,7 +90,8 @@ deploy/
   docker/Dockerfile.app Gemeinsames Runtime-Image für Bun-Apps
   nginx/default.conf    Reverse Proxy für die Web-App
   e2e-site/             Statische Fixture-Seite für Web-Connector-E2E (robots.txt, Seiten)
-scripts/                Secret-Scan, Lizenz-Gate
+  compose/Caddyfile     Optionaler TLS-Reverse-Proxy (Profil tls)
+scripts/                Secret-Scan, Lizenz-Gate, doctor, backup, restore, seed-demo, sbom
 docs/                   Docusaurus-Dokumentation (Projektüberblick, Roadmap, Architektur, ADRs)
 src/, static/           Docusaurus-Site (Landingpage, Styles)
 ```
@@ -195,13 +198,41 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
   die Auswahl realer Embedding-/Rerank-/LLM-Modelle (z. B. `bge-m3`, `bge-reranker-v2-m3`,
   lokales LLM via vLLM) und ein LLM-/menschlich kalibrierter Judge auf Referenzhardware stehen in
   H5.5 aus. Der G1-Report ist aktuell ein reproduzierbarer Baseline-Report auf dem Fixture-Korpus,
-  kein Benchmark-Nachweis. OIDC-Login im Studio und Presidio-PII-Schutz folgen ebenfalls in H5.5/H6.
+  kein Benchmark-Nachweis. OIDC-PKCE-Login ist im Studio code-seitig umgesetzt (Validierung gegen realen IdP offen); Presidio-PII-Schutz folgt in H6.
 
-## API-Baseline (H5.4)
+## H5.5 – Admin-Studio, Referenz-Deployment & MVP-Baseline
+
+- **Admin-Studio (`apps/web`):** Login per Service-Token (Dev/Referenz) oder optionalem OIDC
+  Authorization Code + PKCE (`VITE_OIDC_AUTHORITY`/`VITE_OIDC_CLIENT_ID`), Workspace-Auswahl,
+  Quellen-Assistent (Konnektor wählen, Config-JSON, Verbindungstest, Sync, ACL-Abdeckung,
+  Sync-Historie), Pipeline-Ansicht (Versionen, Validierung, Publish, Runs, Dry-Run-Vorschau),
+  Query-Playground (Antwort, Zitate, Quellensprung, Feedback), G1-Evaluationsreport-Ansicht und
+  Mitglieder-/Rollen-Basisverwaltung (`workspace_members`, Migration `0005`).
+- **Control API:** `GET/POST/DELETE …/members`, `GET /api/v1/evaluations/g1` (berechnet den
+  deterministischen G1-Baseline-Report inklusive Modellkandidaten).
+- **Compose-Profile:** `minimal` (ohne Objektspeicher), `core` (Standard inkl. SeaweedFS),
+  `local-ai` (vLLM/TEI-Embedding/TEI-Rerank mit LiteLLM-Routen `local-chat`/`local-embed`/
+  `local-rerank`), `tls` (Caddy-Reverse-Proxy mit TLS); `make up` nutzt `--profile core`.
+  Mindestressourcen und Modellwahl sind in der Betriebsdoku beschrieben.
+- **Betriebswerkzeuge:** `doctor` prüft Runtime, Docker, Compose-Konfiguration, freien Speicher,
+  Service-Erreichbarkeit, DB-Migrationen, Secret-Hygiene und TLS-Konfiguration;
+  `ops:backup`/`ops:restore` sichern bzw. restoren PostgreSQL mit Manifest/SHA-256 und
+  Bestätigungspflicht; `seed:demo` legt Workspace, Web-Quelle, Pipeline und Demo-Token idempotent
+  an; `release:sbom` erzeugt ein CycloneDX-SBOM.
+- **Dokumentation:** Quickstart (`docs/betrieb/06-quickstart.md`), MVP-Abnahmebericht mit
+  Nachweisen und offenen Betriebsaufgaben (`docs/betrieb/07-mvp-abnahmebericht.md`), `CHANGELOG.md`.
+- **Grenzen (bewusst offen):** Der OIDC-Flow ist implementiert, aber nicht gegen einen realen
+  IdP getestet; der Quellen-Assistent persistiert Mitgliedschaften als Basisverwaltung, die
+  Query-API prüft weiterhin Token-Claims (fail-closed). Reale lokale Modelle (vLLM/TEI) sind als
+  Compose-Profil und LiteLLM-Routen vorbereitet, aber nicht auf Referenzhardware gemessen.
+  Frische-VM-Installationsprotokoll, Usability-Test mit 3–5 Personen und formale G1-Abnahme
+  bleiben Betriebsaufgaben vor einem Release-Tag.
+
+## API-Baseline (H5.5)
 
 | Dienst | Port (Host) | Endpunkte |
 | --- | --- | --- |
-| Control API | 8001 | `GET /healthz`, `GET /readyz`, `GET /api/v1/system/info`, `GET /api/v1/workspaces`, `GET /api/v1/connectors`, `GET/POST /api/v1/workspaces/{ws}/sources`, `DELETE …/sources/{id}`, `POST …/sources/{id}/test`, `POST …/sources/{id}/sync`, `GET …/sources/{id}/sync-runs`, `GET …/sync-runs/{runId}`, `GET/POST …/pipelines`, `GET/POST …/pipelines/{id}/versions`, `POST …/versions/{v}/validate`, `POST …/versions/{v}/publish`, `GET …/pipelines/{id}/runs`, `POST …/pipelines/dry-run` |
+| Control API | 8001 | `GET /healthz`, `GET /readyz`, `GET /api/v1/system/info`, `GET /api/v1/workspaces`, `GET /api/v1/connectors`, `GET/POST /api/v1/workspaces/{ws}/sources`, `DELETE …/sources/{id}`, `POST …/sources/{id}/test`, `POST …/sources/{id}/sync`, `GET …/sources/{id}/sync-runs`, `GET …/sync-runs/{runId}`, `GET/POST …/pipelines`, `GET/POST …/pipelines/{id}/versions`, `POST …/versions/{v}/validate`, `POST …/versions/{v}/publish`, `GET …/pipelines/{id}/runs`, `POST …/pipelines/dry-run`, `GET/POST/DELETE …/members`, `GET /api/v1/evaluations/g1` |
 | Query API | 8002 | `GET /healthz`, `GET /readyz`, `GET /api/v1/query/health` (`pipelineReady=true`), `POST /api/v1/query` (Auth, Answer, SSE), `POST /api/v1/query/{id}/feedback` |
 | Worker | 8003 | `GET /healthz`, `GET /readyz` |
 | Mock-LLM | 8090 | `GET /healthz`, `POST /v1/chat/completions`, `POST /v1/embeddings`, `POST /v1/rerank` |
@@ -239,10 +270,14 @@ Hono-APIs, Worker, PostgreSQL/pgvector via Drizzle, LiteLLM, Mock-LLM, SeaweedFS
   Frage, öffentliche Quelle, Filter, unbeanntwortbare Frage (`insufficient_evidence`), SSE
   (`citations` vor erstem `token`, Abschluss `done`, kein Token bei Verweigerung), Cross-Tenant-
   Workspace-Block (`403`), Feedback-Isolation (`404`) und eigene Feedback-Persistenz,
+- **H5.5 Admin-Studio & Betrieb:** Login, Workspace-Auswahl, Quellen-Assistent (anlegen, testen,
+  syncen, ACL-Abdeckung), Pipeline anlegen/validieren/publizieren + Dry-Run, Query-Playground mit
+  Zitat und Feedback, G1-Report-Ansicht, Mitglieder-Basisverwaltung, `seed:demo`, `doctor`,
+  Backup-Skript inklusive Restore-Test in temporäre Datenbank,
 - Browser-Flows: Live-Statuskarten, Fähigkeitslandkarte, Konnektoren-Katalog, Tab-Wechsel über
   Zustand, Dark-Mode-Toggle, keine `pageerror`s.
 
-Aktuell **17 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
+Aktuell **20 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
 `bun run test` (Web gegen lokalen HTTP-Server, S3 gegen Fake-Client, SMB gegen Fake-Transport,
 M365 gegen Mock-Graph inkl. 429-Retry).
 
@@ -265,8 +300,8 @@ Fehlern Compose-Logs, Traces, Screenshots und Videos als Artefakt hoch.
 1. `bun install --frozen-lockfile`
 2. Biome (Lint/Format), Typecheck, Tests, Build
 3. Postgres/pgvector-Service: Migration, Verify, Reset, Verify
-4. E0-Eval-Smoke, G1-Baseline-Eval (`eval:g1`), G4-ACL-Suite (`eval:acl`, 33 Szenarien) und
-   Leaky-Fixture (muss am ACL-Gate scheitern)
+4. E0-Eval-Smoke, G1-Baseline-Eval (`eval:g1`), G4-ACL-Suite (`eval:acl`, 33 Szenarien),
+   Leaky-Fixture (muss am ACL-Gate scheitern) und SBOM-Erzeugung
 5. Secret-Scan, Lizenz-Gate, DCO-Check (PRs), Docker-Compose-Validierung
 6. Upload der Eval-Reports als Artefakt
 7. **E2E-Job:** Compose-Stack bauen/starten, Playwright-Chromium installieren, E2E-Suite ausführen,

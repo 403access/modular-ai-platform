@@ -69,7 +69,7 @@ erDiagram
 > `documents`, `document_versions`, `chunks` (pgvector + HNSW + generiertes `search_vector` mit GIN),
 > `pipelines`, `pipeline_versions`, `pipeline_runs`, `index_generations` sowie `query_log`
 > (Metadaten ohne Rohinhalte) und `feedback` sind als Drizzle-Tabellen in
-> `packages/db/src/schema.ts` implementiert (Migrationen `0000`–`0004`). `sources.config` enthält
+> `packages/db/src/schema.ts` implementiert; `workspace_members` (Mitglieder-/Rollen-Basisverwaltung) ergänzt Migration `0005` (Migrationen `0000`–`0005`). `sources.config` enthält
 > ausschließlich nicht-geheime Einstellungen und Secret-Referenzen (`env:NAME`), niemals aufgelöste
 > Secrets. Principals, Audit-Events und Model-Policies folgen in H6.3.
 
