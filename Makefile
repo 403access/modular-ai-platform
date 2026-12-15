@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-infra up down logs ps test lint typecheck build eval db-migrate db-reset db-verify security docs-build check e2e e2e-install e2e-down
+.PHONY: setup dev dev-infra up up-minimal up-local-ai down logs ps test lint typecheck build eval db-migrate db-reset db-verify security docs-build check e2e e2e-install e2e-down doctor seed backup restore sbom
 
 setup:
 	bun install
@@ -11,10 +11,16 @@ dev:
 	bun run dev
 
 up:
-	docker compose -f deploy/compose/docker-compose.yml up -d --build
+	docker compose --profile core -f deploy/compose/docker-compose.yml up -d --build
+
+up-minimal:
+	docker compose --profile minimal -f deploy/compose/docker-compose.yml up -d --build --wait
+
+up-local-ai:
+	docker compose --profile local-ai -f deploy/compose/docker-compose.yml up -d --build --wait
 
 down:
-	docker compose -f deploy/compose/docker-compose.yml down
+	docker compose --profile core -f deploy/compose/docker-compose.yml down
 
 logs:
 	docker compose -f deploy/compose/docker-compose.yml logs -f
@@ -76,4 +82,4 @@ e2e:
 	bun run e2e
 
 e2e-down:
-	docker compose -f deploy/compose/docker-compose.yml down -v
+	docker compose --profile core -f deploy/compose/docker-compose.yml down -v

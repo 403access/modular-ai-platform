@@ -19,6 +19,22 @@ model_list:
       api_base: http://mock-llm:8090
       api_key: mock-key
 
+  - model_name: local-chat
+    litellm_params:
+      model: openai/Qwen/Qwen2.5-7B-Instruct
+      api_base: http://vllm:8000/v1
+      api_key: local-key
+  - model_name: local-embed
+    litellm_params:
+      model: openai/BAAI/bge-m3
+      api_base: http://tei-embed:80/v1
+      api_key: local-key
+  - model_name: local-rerank
+    litellm_params:
+      model: infinity/local-rerank
+      api_base: http://tei-rerank:80
+      api_key: local-key
+
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
 

@@ -15,6 +15,7 @@ x-app-healthcheck: &app-healthcheck
 
 services:
   postgres:
+    profiles: ["minimal", "core", "local-ai"]
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-map}
@@ -31,6 +32,7 @@ services:
       retries: 12
 
   redis:
+    profiles: ["minimal", "core", "local-ai"]
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -46,6 +48,7 @@ services:
   # S3-kompatibler Objektspeicher für Dev/Referenz. SeaweedFS ist eine leichtgewichtige
   # Open-Source-Alternative; produktiv sind S3-kompatible EU-Dienste (Ceph, Cloud-S3) vorgesehen.
   object-store:
+    profiles: ["core", "local-ai"]
     image: chrislusf/seaweedfs:latest
     command: ["server", "-s3", "-volume", "-master", "-filer", "-dir=/data", "-s3.port=8333"]
     ports:
@@ -65,6 +68,7 @@ services:
       start_period: 5s
 
   mock-llm:
+    profiles: ["minimal", "core", "local-ai"]
     build: *app-build
     command: ["bun", "run", "apps/mock-llm/src/index.ts"]
     environment:
@@ -79,6 +83,7 @@ services:
       <<: *app-healthcheck
 
   litellm:
+    profiles: ["minimal", "core", "local-ai"]
     image: ghcr.io/berriai/litellm:main-stable
     command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
     environment:
@@ -107,6 +112,7 @@ services:
   # Einmaliger Drizzle-Migrationsjob: wendet die versionierten SQL-Migrationen
   # (inkl. pgvector-Extension) vor dem Start der APIs an und beendet sich mit Exit-Code 0.
   migrate:
+    profiles: ["minimal", "core", "local-ai"]
     build: *app-build
     command: ["bun", "run", "--cwd", "packages/db", "db:migrate"]
     environment:
@@ -118,6 +124,7 @@ services:
     restart: "no"
 
   control-api:
+    profiles: ["minimal", "core", "local-ai"]
     build: *app-build
     command: ["bun", "run", "apps/control-api/src/index.ts"]
     environment:
@@ -138,6 +145,7 @@ services:
       <<: *app-healthcheck
 
   query-api:
+    profiles: ["minimal", "core", "local-ai"]
     build: *app-build
     command: ["bun", "run", "apps/query-api/src/index.ts"]
     environment:
@@ -166,6 +174,7 @@ services:
       <<: *app-healthcheck
 
   worker:
+    profiles: ["minimal", "core", "local-ai"]
     build: *app-build
     command: ["bun", "run", "apps/worker/src/index.ts"]
     environment:
@@ -197,6 +206,7 @@ services:
       <<: *app-healthcheck
 
   web:
+    profiles: ["minimal", "core", "local-ai"]
     build:
       context: ../..
       dockerfile: apps/web/Dockerfile
@@ -213,7 +223,57 @@ services:
       timeout: 5s
       retries: 12
 
+  # ---- H5.5: Lokale KI-Option (Profil local-ai, GPU/CPU-Ressourcen siehe Betriebsdoku) ----
+  vllm:
+    profiles: ["local-ai"]
+    image: vllm/vllm-openai:latest
+    command: ["--model", "${LOCAL_LLM_MODEL:-Qwen/Qwen2.5-7B-Instruct}", "--served-model-name", "${LOCAL_LLM_MODEL:-Qwen/Qwen2.5-7B-Instruct}", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - hfcache:/root/.cache/huggingface
+    ports:
+      - "${VLLM_PORT:-8004}:8000"
+    restart: unless-stopped
+
+  tei-embed:
+    profiles: ["local-ai"]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    command: ["--model-id", "${LOCAL_EMBED_MODEL:-BAAI/bge-m3}", "--port", "80"]
+    volumes:
+      - hfcache:/data
+    restart: unless-stopped
+
+  tei-rerank:
+    profiles: ["local-ai"]
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    command: ["--model-id", "${LOCAL_RERANK_MODEL:-BAAI/bge-reranker-v2-m3}", "--port", "80"]
+    volumes:
+      - hfcache:/data
+    restart: unless-stopped
+
+  # ---- H5.5: Optionaler TLS-Reverse-Proxy (Profil tls; z. B. --profile core --profile tls) ----
+  caddy:
+    profiles: ["tls"]
+    image: caddy:2-alpine
+    environment:
+      MAP_DOMAIN: ${MAP_DOMAIN:-localhost}
+    ports:
+      - "${CADDY_HTTP_PORT:-8080}:80"
+      - "${CADDY_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
   redisdata:
   objectdata:
+  hfcache:
+  caddydata:
+  caddyconfig:

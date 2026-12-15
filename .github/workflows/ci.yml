@@ -99,6 +99,9 @@ jobs:
       - name: Validate Docker Compose reference stack
         run: bun run compose:config
 
+      - name: Generate CycloneDX SBOM
+        run: bun run release:sbom
+
       - name: Upload evaluation reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -127,7 +130,7 @@ jobs:
         run: bun run --cwd e2e install:browsers:ci
 
       - name: Start full Docker Compose reference stack
-        run: docker compose -f deploy/compose/docker-compose.yml up -d --build --wait
+        run: docker compose --profile core -f deploy/compose/docker-compose.yml up -d --build --wait
 
       - name: Run full-stack Playwright E2E suite
         env:
@@ -144,7 +147,7 @@ jobs:
 
       - name: Collect Compose logs on failure
         if: failure()
-        run: docker compose -f deploy/compose/docker-compose.yml logs --no-color > compose-logs.txt
+        run: docker compose --profile core -f deploy/compose/docker-compose.yml logs --no-color > compose-logs.txt
 
       - name: Upload Playwright report, traces and Compose logs
         if: always()
@@ -159,4 +162,4 @@ jobs:
 
       - name: Stop reference stack
         if: always()
-        run: docker compose -f deploy/compose/docker-compose.yml down -v
+        run: docker compose --profile core -f deploy/compose/docker-compose.yml down -v
