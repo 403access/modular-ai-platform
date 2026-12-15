@@ -41,7 +41,7 @@ High-Level-Roadmap mit Sub-Roadmaps und Mitarbeitsstandards.
 | **H1.3** | Markt-, Wettbewerbs- & Self-Hosting-Analyse | Marktanalyse mit US-Anbietern, OSS-Alternativen und Builder-Vergleich | Zehn US-Anbieter, Self-Hosting-Status, Benchmark-Faktencheck und Positionierung sind dokumentiert. | 3 PT | Abgeschlossen |
 | **H1.4** | Google-for-Startups-Förderstrategie & Antrags-Checkliste | Förderstrategie, Programmvergleich, DSGVO-/Architekturpunkte, Checkliste, Credits-Allokation | Programme, Voraussetzungen, Stolpersteine und nächste Schritte sind konkret beschrieben. | 2 PT | Abgeschlossen |
 | **H1.5** | High-Level-Roadmap & Sub-Roadmap-Struktur | High-Level-Roadmap, Sub-Roadmap H1, Platzhalter für H2–H8 | Acht Initiativen mit Zielen, Abhängigkeiten, Meilensteinen, Gates und Sub-Task-Tabellen. | 2 PT | Abgeschlossen |
-| **H1.6** | Doku-Standards, Glossar & Mitarbeitsleitfaden | Glossar, Doku-Konventionen, Commit-/PR-/ADR-Prozess | Begriffe, Workflow und Definition of Done sind für neue Mitwirkende nachvollziehbar. | 1 PT | Geplant |
+| **H1.6** | Doku-Standards, Glossar & Mitarbeitsleitfaden | Glossar, Doku-Konventionen, Commit-/PR-/ADR-Prozess | Begriffe, Workflow und Definition of Done sind für neue Mitwirkende nachvollziehbar. | 1 PT | Abgeschlossen |
 
 ## H1.1 – Docusaurus-Grundgerüst, CI & Git-Workflow
 
@@ -181,3 +181,48 @@ Qualitätsgates.
 
 **Abhängigkeiten/Risiken:** Zeitfenster sind Planungshypothesen. Verzögerungen in H2/H5 wirken
 direkt auf H6 und H8; Puffer ist in den Wochenangaben berücksichtigt.
+
+## H1.6 – Doku-Standards, Glossar & Mitarbeitsleitfaden
+
+**Ziel:** Neue Mitwirkende können Dokumentation, Commits und Pull Requests ohne Rückfragen
+korrekt beitragen; zentrale Begriffe sind einheitlich definiert.
+
+**Umfang:**
+
+- Glossar mit rund 45 Begriffen aus Datenaggregation, semantischer Suche, LLM-Abfragen,
+  Governance, Betrieb und Förderung.
+- Mitarbeitsleitfaden mit Grundprinzipien, Repository-Struktur, Frontmatter-/Formatierungsregeln,
+  Branch-, Commit- und PR-Konventionen, Traceability-Tabelle, Definition of Done, ADR-Prozess,
+  Roadmap-Pflege und Quellenprüfung.
+- Festlegung: ein Sub-Task = ein Commit; ein High-Level-Item = ein PR; Merge-Commit statt
+  Squash; Korrekturen werden vor dem Push in den Sub-Task-Commit integriert.
+
+**Lieferobjekte:** `docs/projektueberblick/06-glossar.md`,
+`docs/mitarbeit/01-doku-standards.md`, `docs/mitarbeit/_category_.json`.
+
+**Akzeptanzkriterien:**
+
+- [x] Commit- und PR-Beispiele sind konkret und entsprechen der tatsächlichen Historie.
+- [x] Die Definition of Done deckt Inhalt, Links, Build und Quellenkennzeichnung ab.
+- [x] Glossar und Leitfaden verweisen auf bestehende Dokumente.
+
+**Abhängigkeiten/Risiken:** Der Leitfaden wird mit jeder neuen Kategorie (z. B. Betrieb,
+Go-to-Market) um Besonderheiten ergänzt. Die ADR-Konvention wird in H4.1 mit den ersten ADRs
+validiert.
+
+## Exit-Kriterien H1
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| Docusaurus baut fehlerfrei | CI-Job „Documentation“ (Typecheck + Build) | [x] |
+| Projektüberblick, Markt, Förderung, Risiken, Glossar vorhanden | Dateien unter `docs/intro.md` und `docs/projektueberblick/` | [x] |
+| High-Level-Roadmap und H1-Sub-Roadmap vollständig | `docs/roadmap/01-…`, `02-…` | [x] |
+| Doku-Standards und Git-Workflow dokumentiert | `docs/mitarbeit/01-doku-standards.md` | [x] |
+| Quellen- und Verifikationshinweise vorhanden | Hinweisboxen in Markt- und Förderdokument | [x] |
+
+## Verwandte Dokumente
+
+- [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [Projektübersicht](../intro.md)
+- [Förderstrategie Google](../projektueberblick/04-foerderstrategie-google.md)
+- [Doku-Standards & Mitarbeitsleitfaden](../mitarbeit/01-doku-standards.md)
