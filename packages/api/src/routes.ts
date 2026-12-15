@@ -4,6 +4,7 @@ export const SYSTEM_ROUTES = {
   health: '/healthz',
   ready: '/readyz',
   systemInfo: `${API_PREFIX}/system/info`,
+  workspaces: `${API_PREFIX}/workspaces`,
 } as const;
 
 export const QUERY_ROUTES = {

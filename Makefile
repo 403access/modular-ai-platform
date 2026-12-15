@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-infra up down logs ps test lint typecheck build eval db-migrate db-reset db-verify security docs-build check
+.PHONY: setup dev dev-infra up down logs ps test lint typecheck build eval db-migrate db-reset db-verify security docs-build check e2e e2e-install e2e-down
 
 setup:
 	bun install
@@ -62,3 +62,14 @@ check:
 	bun run eval:smoke
 	bun run security:secret-scan
 	bun run security:license
+
+e2e-install:
+	bun run e2e:install
+
+# Startet den vollständigen Compose-Stack und führt die Playwright-E2E-Suite aus.
+e2e:
+	docker compose -f deploy/compose/docker-compose.yml up -d --build --wait
+	bun run e2e
+
+e2e-down:
+	docker compose -f deploy/compose/docker-compose.yml down -v

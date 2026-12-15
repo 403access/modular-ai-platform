@@ -1,0 +1,42 @@
+import { createDb, createWorkspaceRecord, databaseUrl, deleteWorkspaceBySlug } from '@map/db';
+
+export const WEB_URL = process.env.E2E_WEB_URL ?? 'http://127.0.0.1:8088';
+export const CONTROL_API_URL = process.env.E2E_CONTROL_API_URL ?? 'http://127.0.0.1:8001';
+export const QUERY_API_URL = process.env.E2E_QUERY_API_URL ?? 'http://127.0.0.1:8002';
+export const WORKER_URL = process.env.E2E_WORKER_URL ?? 'http://127.0.0.1:8003';
+export const MOCK_LLM_URL = process.env.E2E_MOCK_LLM_URL ?? 'http://127.0.0.1:8090';
+export const GATEWAY_URL = process.env.E2E_GATEWAY_URL ?? 'http://127.0.0.1:4000';
+export const S3_URL = process.env.E2E_S3_URL ?? 'http://127.0.0.1:9000';
+export const GATEWAY_API_KEY = process.env.E2E_GATEWAY_API_KEY ?? 'sk-map-dev';
+
+export const E2E_WORKSPACE_SLUG = 'e2e-studio-demo';
+export const E2E_WORKSPACE_NAME = 'E2E Demo Workspace';
+
+/** Seedet einen Workspace über Drizzle ORM direkt in PostgreSQL. */
+export async function seedWorkspace(input: {
+  slug: string;
+  name: string;
+  edition?: string;
+}): Promise<void> {
+  const { db, close } = createDb(databaseUrl());
+  try {
+    await deleteWorkspaceBySlug(db, input.slug);
+    await createWorkspaceRecord(db, {
+      slug: input.slug,
+      name: input.name,
+      edition: input.edition ?? 'community',
+    });
+  } finally {
+    await close();
+  }
+}
+
+/** Entfernt einen über Drizzle angelegten Workspace wieder. */
+export async function cleanupWorkspace(slug: string): Promise<void> {
+  const { db, close } = createDb(databaseUrl());
+  try {
+    await deleteWorkspaceBySlug(db, slug);
+  } finally {
+    await close();
+  }
+}

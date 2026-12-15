@@ -4,12 +4,15 @@
     "includes": [
       "apps/**",
       "packages/**",
+      "e2e/**",
       "scripts/**",
       "*.json",
       "!**/node_modules",
       "!**/dist",
       "!**/build",
       "!**/coverage",
+      "!**/playwright-report",
+      "!**/test-results",
       "!**/drizzle/meta",
       "!**/.docusaurus",
       "!**/bun.lock"

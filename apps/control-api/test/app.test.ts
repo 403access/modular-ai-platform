@@ -46,6 +46,50 @@ describe('control-api', () => {
     expect(body.capabilities.map((capability) => capability.milestone)).toContain('H5.1');
   });
 
+  test('workspaces endpoint returns Drizzle-backed tenant records', async () => {
+    const app = createControlApp({
+      listWorkspaces: async () => [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          slug: 'demo',
+          name: 'Demo Workspace',
+          edition: 'community',
+          createdAt: '2026-12-15T10:00:00.000Z',
+          updatedAt: '2026-12-15T10:00:00.000Z',
+        },
+      ],
+    });
+    const response = await app.request('/api/v1/workspaces');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          slug: 'demo',
+          name: 'Demo Workspace',
+          edition: 'community',
+          createdAt: '2026-12-15T10:00:00.000Z',
+          updatedAt: '2026-12-15T10:00:00.000Z',
+        },
+      ],
+    });
+  });
+
+  test('workspaces endpoint fails closed with 503 when PostgreSQL is unavailable', async () => {
+    const app = createControlApp({
+      listWorkspaces: async () => {
+        throw new Error('connection refused');
+      },
+    });
+    const response = await app.request('/api/v1/workspaces');
+    expect(response.status).toBe(503);
+    expect(response.headers.get('content-type')).toContain('application/problem+json');
+    const body = (await response.json()) as { type: string; detail: string; trace_id: string };
+    expect(body.type).toBe('https://errors.modular-ai-platform.eu/dependency_unavailable');
+    expect(body.detail).toContain('temporarily unavailable');
+    expect(body.trace_id).toMatch(/^[0-9a-f]{32}$/);
+  });
+
   test('unknown routes return RFC 9457 problem details with trace id', async () => {
     const app = createControlApp();
     const response = await app.request('/does-not-exist');

@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.base.json ./
 COPY apps ./apps
 COPY packages ./packages
+COPY e2e/package.json ./e2e/package.json
 
 RUN bun install --frozen-lockfile
 

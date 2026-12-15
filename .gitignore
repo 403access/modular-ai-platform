@@ -8,6 +8,8 @@
 **/.turbo
 **/coverage
 /reports
+**/playwright-report
+**/test-results
 
 # Generated files
 .docusaurus

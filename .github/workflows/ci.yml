@@ -100,3 +100,57 @@ jobs:
           name: eval-reports
           path: reports/eval-*
           if-no-files-found: ignore
+
+  e2e:
+    name: E2E – Full Compose Stack & Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright Chromium (with OS dependencies)
+        run: bun run --cwd e2e install:browsers:ci
+
+      - name: Start full Docker Compose reference stack
+        run: docker compose -f deploy/compose/docker-compose.yml up -d --build --wait
+
+      - name: Run full-stack Playwright E2E suite
+        env:
+          DATABASE_URL: postgres://map:map@127.0.0.1:5432/map
+          E2E_WEB_URL: http://127.0.0.1:8088
+          E2E_CONTROL_API_URL: http://127.0.0.1:8001
+          E2E_QUERY_API_URL: http://127.0.0.1:8002
+          E2E_WORKER_URL: http://127.0.0.1:8003
+          E2E_MOCK_LLM_URL: http://127.0.0.1:8090
+          E2E_GATEWAY_URL: http://127.0.0.1:4000
+          E2E_S3_URL: http://127.0.0.1:9000
+          E2E_GATEWAY_API_KEY: sk-map-dev
+        run: bun run e2e
+
+      - name: Collect Compose logs on failure
+        if: failure()
+        run: docker compose -f deploy/compose/docker-compose.yml logs --no-color > compose-logs.txt
+
+      - name: Upload Playwright report, traces and Compose logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            compose-logs.txt
+          if-no-files-found: ignore
+
+      - name: Stop reference stack
+        if: always()
+        run: docker compose -f deploy/compose/docker-compose.yml down -v

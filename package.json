@@ -7,7 +7,8 @@
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "dev": "turbo run dev",
@@ -31,6 +32,8 @@
     "up": "docker compose -f deploy/compose/docker-compose.yml up -d --build --wait",
     "down": "docker compose -f deploy/compose/docker-compose.yml down",
     "compose:config": "docker compose -f deploy/compose/docker-compose.yml config -q",
+    "e2e": "bun run --cwd e2e test:e2e",
+    "e2e:install": "bun run --cwd e2e install:browsers",
     "docs:dev": "docusaurus start",
     "docs:build": "docusaurus build",
     "docs:serve": "docusaurus serve",

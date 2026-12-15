@@ -14,6 +14,8 @@ import {
   SYSTEM_ROUTES,
   type SystemInfo,
   SystemInfoSchema,
+  type WorkspaceList,
+  WorkspaceListSchema,
 } from '@map/api';
 import type { ZodType } from 'zod';
 
@@ -111,6 +113,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     getQueryHealth(): Promise<QueryHealth> {
       return request(fetchImpl, url(QUERY_ROUTES.queryHealth), QueryHealthSchema, {
+        method: 'GET',
+        headers: defaultHeaders,
+      });
+    },
+
+    listWorkspaces(): Promise<WorkspaceList> {
+      return request(fetchImpl, url(SYSTEM_ROUTES.workspaces), WorkspaceListSchema, {
         method: 'GET',
         headers: defaultHeaders,
       });

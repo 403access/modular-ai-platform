@@ -26,10 +26,16 @@ export const ProblemDetailsSchema = z.object({
 export type ProblemDetailsContract = z.infer<typeof ProblemDetailsSchema>;
 
 export const WorkspaceSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  name: z.string(),
-  edition: z.string(),
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  edition: z.string().min(1),
   createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
 export type WorkspaceContract = z.infer<typeof WorkspaceSchema>;
+
+export const WorkspaceListSchema = z.object({
+  items: z.array(WorkspaceSchema),
+});
+export type WorkspaceList = z.infer<typeof WorkspaceListSchema>;
