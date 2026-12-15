@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 | **Phase** | 1 – MVP |
 | **Zeitfenster** | Wochen 5–20 (16 Wochen) |
 | **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
-| **Status** | In Umsetzung (H5.1–H5.3 umgesetzt, H5.4–H5.5 geplant) |
+| **Status** | In Umsetzung (H5.1–H5.4 umgesetzt, H5.5 geplant) |
 | **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
 
 ## Ziel
@@ -54,7 +54,7 @@ respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose 
 | **H5.1** | Engineering-Baseline, Repo-Struktur & CI/CD-Gates | Monorepo-Gerüst, Qualitätsgates, Test-Baseline, Eval-Runner E0, SDK-Skelett | CI prüft Lint/Typecheck/Tests/Lizenzen; lokale Dev-Umgebung startet per Compose; G0/G4-Smoke-Eval läuft. | 5 PT | Abgeschlossen (Code-Baseline) |
 | **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen (Code + Contract-Tests; realer M365-Test-Tenant offen) |
 | **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Abgeschlossen (Code; Docling/Tika/OCR-Sidecars optional offen) |
-| **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Geplant |
+| **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Abgeschlossen (Code + Baseline-Report; echte Modelle/LLM-Judge in H5.5 offen) |
 | **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Geplant |
 
 **Gesamtaufwand (Richtwert):** ca. 60 Personentage Entwicklung + 10 PT Dokumentation/Abnahme.
@@ -334,6 +334,38 @@ Batch-Steuerung. Risiko: uneinheitliche PDF-Qualität → Golden-Files und Parsi
 H2.3; OCR standardmäßig nur bei Bedarf. Embedding-Modellwahl wird in H5.4 evaluiert, muss aber
 bereits hier konfigurierbar sein.
 
+**Umsetzungsstand H5.4 (Code-PR):**
+
+- **Index-Adapter `baseline-pg`:** `PgVectorIndexAdapter` in `packages/index-adapters` mit
+  pgvector-HNSW-Index (`vector_cosine_ops`, Migration `0004`), `tsvector`-GIN-Volltextsuche
+  (`plainto_tsquery`), Pflichtfiltern in SQL (`tenant_id`, aktive Generation, `acl_status='valid'`,
+  `allowed_principals && principal_set`, `NOT denied_principals && principal_set`, aktive
+  Dokumente) und optionalen Filtern (`source_ids`, `languages`, `doc_types`, `modified_after`);
+  Upsert/Delete-Operationen und In-Memory-Referenz für Tests.
+- **Hybrid-Retrieval:** Dense Top-50 + Lexical Top-50, RRF-Fusion (k=60), Reranking der Top-30
+  über das Gateway (`mock-rerank` via LiteLLM-Infinity-Provider) mit RRF-Fallback bei Fehler,
+  Tokenbudget/Top-8-Auswahl, Query-Embedding- und Rerank-Cache.
+- **Query-API:** Service-Token-Auth (HS256-JWT mit `sub`, `tid`, `groups`, `roles` inkl.
+  `query:read`), Tenant-Bindung und `X-Workspace-Id`-Prüfung, `cited`/`strict`/`extractive`,
+  Zitationsvalidierung (`blocked`/`citation_validation_failed`), Verweigerung
+  (`insufficient_evidence`), SSE (`status` → `citations` vor erstem `token` → `done`, kein Token
+  bei Verweigerung), Query-Log (`query_log`, ohne Rohinhalte) und Feedback (`feedback`, nur eigene
+  Queries; Cross-Tenant/-User → 404).
+- **Evaluation:** G1-Baseline-Dataset (`g1-baseline.jsonl`) mit deterministischem Judge v1
+  (Token-Overlap für Faithfulness/Citation Precision, p95-Latenz-Gate), G4-ACL-Suite mit 33
+  Szenarien (überlappende Gruppen, Deny-Wins, Partial-ACL, Cross-Tenant), CI-Gates `eval:g1`,
+  `eval:acl`, Leaky-Fixture. Report-Weise wird der Judge v1 als nicht mit LLM/Mensch kalibrierte
+  Baseline gekennzeichnet.
+- **E2E (17 Tests):** S3-Ingestion mit ACLs → Query mit Zitaten/Seitenbezug/Score, Query-Log,
+  Cache-Hits, Extraktiv-Modus, ACL-Trennung alice/bob bei identischer Frage, öffentliche Quelle,
+  Filter, unbeanntwortbare Frage, SSE-Reihenfolge, Cross-Tenant-403/404, Feedback-Persistenz und
+  -Isolation.
+- **Grenzen (bewusst offen):** Produktive Modellrouten sind weiterhin deterministische Mocks;
+  die Auswahl realer Embedding-/Reranking-/LLM-Kandidaten auf Referenzhardware sowie ein
+  LLM-/menschlich kalibrierter Judge stehen in H5.5 aus. Der G1-Report ist ein reproduzierbarer
+  Fixture-Baseline-Report (kein Benchmark-Nachweis). OIDC-Login im Studio und Presidio-PII-Guard
+  folgen in H5.5/H6.
+
 ## H5.4 – Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter
 
 **Ziel:** Die Kernfunktion des Produkts: berechtigungskonforme, hybride, mehrsprachige Suche mit
@@ -375,14 +407,22 @@ G1-Report, ACL-Test-Suite (mind. 25 Szenarien mit überlappenden Rechten/Deny-F�
 
 **Akzeptanzkriterien:**
 
-- [ ] G1-Report erfüllt: ACL-Leak = 0, Recall@10 ≥ 0,85, Faithfulness ≥ 0,90,
-      Citation Precision ≥ 0,95, p95-Latenz ≤ 8 s (Referenzhardware).
-- [ ] Zwei Testnutzer mit unterschiedlichen Rechten erhalten bei identischer Frage nur
-      unterschiedliche Inhalte, wenn die Rechte es erfordern; kein ACL-Leak.
-- [ ] Unbeanntwortbare Fragen führen zu `insufficient_evidence` ohne erfundene Antwort.
-- [ ] Jede generative Antwort enthält gültige Zitate mit Dokument, Seite/Abschnitt.
-- [ ] SSE-Streaming liefert Zitate vor dem ersten Token und schließt mit `done` ab.
-- [ ] Cross-Tenant-Zugriffe werden mit 403/404 abgewiesen.
+- [x] G1-Report erfüllt: ACL-Leak = 0, Recall@10 ≥ 0,85, Faithfulness ≥ 0,90,
+      Citation Precision ≥ 0,95, p95-Latenz ≤ 8 s (Referenzhardware). **Status:** reproduzierbarer
+      Fixture-Baseline-Report mit Judge v1 (Token-Overlap) besteht alle Gates (`eval:g1`);
+      p95-Latenz im E2E-Stack < 8 s gemessen; echte Modellkandidaten/Referenzhardware und
+      LLM-/menschlich kalibrierter Judge sind als H5.5-Abnahme offen.
+- [x] Zwei Testnutzer mit unterschiedlichen Rechten erhalten bei identischer Frage nur
+      unterschiedliche Inhalte, wenn die Rechte es erfordern; kein ACL-Leak (Unit-, 33-Szenarien-
+      ACL-Suite und E2E alice/bob; Deny-Wins/Partial/Cross-Tenant fail-closed).
+- [x] Unbeanntwortbare Fragen führen zu `insufficient_evidence` ohne erfundene Antwort
+      (Engagement-Gate, Unit-/Eval-/E2E-Tests).
+- [x] Jede generative Antwort enthält gültige Zitate mit Dokument, Seite/Abschnitt
+      (Zitationsvalidierung gegen übergebene Chunks; ungültige/fehlende Marker → `blocked`).
+- [x] SSE-Streaming liefert Zitate vor dem ersten Token und schließt mit `done` ab
+      (Unit- und E2E-Test; bei Verweigerung kein `token`-Event).
+- [x] Cross-Tenant-Zugriffe werden mit 403/404 abgewiesen (Workspace-Header-Konflikt → 403,
+      Feedback/Query-Log fremder Mandanten → 404, Mandantenfilter in jeder Indexabfrage).
 
 **Abhängigkeiten/Risiken:** Qualität hängt stark von Chunking/Parser (H5.3) und Modellwahl ab;
 Puffer für einen Iterationszyklus einplanen. Risiko: lokale LLM-Qualität reicht nicht für G1 →

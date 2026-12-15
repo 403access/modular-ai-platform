@@ -103,7 +103,7 @@ type AppEnv = {
 const logger = createLogger('control-api');
 const connectorLogger = createLogger('connector');
 
-/** Fähigkeitslandkarte für die Studio-Übersicht (H5.3-Baseline). */
+/** Fähigkeitslandkarte für die Studio-Übersicht (H5.4-Baseline). */
 export function baselineCapabilities(): Capability[] {
   return [
     {
@@ -127,7 +127,7 @@ export function baselineCapabilities(): Capability[] {
     {
       id: 'hybrid-query',
       label: 'Hybrid-Index & Query-API mit Zitaten',
-      status: 'planned',
+      status: 'available',
       milestone: 'H5.4',
     },
     {

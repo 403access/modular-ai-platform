@@ -1,29 +1,61 @@
 import {
+  FeedbackAcceptedSchema,
   FeedbackRequestSchema,
   HealthResponseSchema,
   QUERY_ROUTES,
   type QueryHealth,
   QueryHealthSchema,
   QueryRequestSchema,
+  QueryResponseSchema,
   ReadinessResponseSchema,
 } from '@map/api';
 import {
   AppError,
   appVersion,
   createLogger,
+  envString,
   newTraceId,
   notFound,
-  notImplemented,
   type ProblemDetails,
   validationError,
 } from '@map/core';
-import { checkDatabase } from '@map/db';
+import {
+  checkDatabase,
+  createDrizzleQueryRepository,
+  DEFAULT_INDEX_GENERATION,
+  databaseUrl,
+  type QueryRepository,
+} from '@map/db';
+import { createGatewayClient } from '@map/gateway-client';
+import { type IndexAdapter, PgVectorIndexAdapter } from '@map/index-adapters';
 import { Hono } from 'hono';
+import { type AuthContext, authenticateQueryRequest } from './auth';
+import {
+  type CacheStore,
+  createMemoryCache,
+  createSseResponse,
+  executeQuery,
+  type QueryGateway,
+  type QueryServiceDeps,
+} from './service';
+
+export const DEV_TOKEN_SECRET = 'map-dev-query-token-secret-change-me';
 
 export type QueryApiOptions = {
   version?: string;
   databaseUrl?: string;
   databaseCheck?: () => Promise<boolean>;
+  tokenSecret?: string;
+  indexAdapter?: IndexAdapter;
+  gateway?: QueryGateway;
+  queryRepository?: QueryRepository;
+  embeddingModel?: string;
+  chatModel?: string;
+  rerankModel?: string;
+  defaultIndexGeneration?: string;
+  embeddingCache?: CacheStore;
+  rerankCache?: CacheStore;
+  now?: () => Date;
 };
 
 type AppEnv = {
@@ -50,16 +82,46 @@ async function readJsonBody(request: Request): Promise<unknown> {
 }
 
 /**
- * Query-API-Baseline (H5.1): Health-/Vertragsprüfung und validierte Endpunkte.
- * Hybrid-Retrieval, ACL-Durchsetzung, Reranking und Zitationsvalidierung
- * werden in H5.4 implementiert; bis dahin antworten Query-Endpunkte bewusst
- * mit 501 Problem Details, statt Antworten zu simulieren.
+ * Query-API (H5.4): authentifizierte, mandantengebundene hybride Suche
+ * (pgvector + tsvector über `@map/index-adapters`), ACL-Fail-Closed-Filter,
+ * Reranking mit RRF-Fallback, zitierte Antworten, Verweigerung, SSE-Streaming,
+ * Query-Log und Feedback.
  */
 export function createQueryApp(options: QueryApiOptions = {}) {
   const version = options.version ?? appVersion();
+  const url = options.databaseUrl ?? databaseUrl();
+  const tokenSecret = options.tokenSecret ?? envString('QUERY_API_TOKEN_SECRET', DEV_TOKEN_SECRET);
   const databaseCheck =
-    options.databaseCheck ??
-    (() => checkDatabase(options.databaseUrl, { timeoutSeconds: 2 }).catch(() => false));
+    options.databaseCheck ?? (() => checkDatabase(url, { timeoutSeconds: 2 }).catch(() => false));
+  const embeddingModel = options.embeddingModel ?? envString('EMBEDDING_MODEL_ID', 'mock-embed');
+  const chatModel = options.chatModel ?? envString('QUERY_CHAT_MODEL', 'mock-chat');
+  const rerankModel = options.rerankModel ?? envString('QUERY_RERANK_MODEL', 'mock-rerank');
+  const adapter = options.indexAdapter ?? new PgVectorIndexAdapter({ databaseUrl: url });
+  const gateway: QueryGateway =
+    options.gateway ??
+    createGatewayClient({
+      baseUrl: envString('AI_GATEWAY_URL', 'http://localhost:4000'),
+      apiKey: envString('AI_GATEWAY_API_KEY', 'sk-map-dev'),
+      defaultChatModel: chatModel,
+      defaultEmbeddingModel: embeddingModel,
+      defaultRerankModel: rerankModel,
+    });
+  const repository = options.queryRepository ?? createDrizzleQueryRepository(url);
+  const serviceDeps: QueryServiceDeps = {
+    adapter,
+    gateway,
+    repository,
+    embeddingModel,
+    chatModel,
+    rerankModel,
+    defaultIndexGeneration:
+      options.defaultIndexGeneration ?? envString('INDEX_GENERATION', DEFAULT_INDEX_GENERATION),
+    embeddingCache: options.embeddingCache ?? createMemoryCache(),
+    rerankCache: options.rerankCache ?? createMemoryCache(),
+    now: options.now ?? (() => new Date()),
+    logger,
+  };
+  const now = options.now ?? (() => new Date());
 
   const app = new Hono<AppEnv>();
 
@@ -71,6 +133,14 @@ export function createQueryApp(options: QueryApiOptions = {}) {
     await next();
     c.header('X-Request-ID', traceId);
   });
+
+  const authenticate = (request: Request): AuthContext =>
+    authenticateQueryRequest({
+      authorization: request.headers.get('authorization') ?? undefined,
+      workspaceHeader: request.headers.get('x-workspace-id') ?? undefined,
+      tokenSecret,
+      now: now(),
+    });
 
   app.get(QUERY_ROUTES.health, (c) =>
     c.json(HealthResponseSchema.parse({ status: 'ok', service: 'query-api', version })),
@@ -93,14 +163,15 @@ export function createQueryApp(options: QueryApiOptions = {}) {
       status: 'ok',
       service: 'query-api',
       version,
-      pipelineReady: false,
+      pipelineReady: true,
       detail:
-        'Query-Pipeline (Hybrid-Retrieval, ACL-Durchsetzung, Reranking, Zitate) folgt in H5.4.',
+        'Hybrid-Retrieval (pgvector + tsvector), ACL-Fail-Closed, Reranking mit RRF-Fallback, Zitationsvalidierung, SSE und Feedback sind aktiv (H5.4).',
     };
     return c.json(QueryHealthSchema.parse(body));
   });
 
   app.post(QUERY_ROUTES.query, async (c) => {
+    const auth = authenticate(c.req.raw);
     const body = await readJsonBody(c.req.raw);
     const parsed = QueryRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -112,12 +183,16 @@ export function createQueryApp(options: QueryApiOptions = {}) {
         })),
       );
     }
-    throw notImplemented(
-      'Query pipeline is not implemented in the H5.1 baseline; hybrid retrieval and cited answers follow in H5.4.',
-    );
+    const traceId = c.get('traceId');
+    const result = await executeQuery(serviceDeps, auth, parsed.data, traceId);
+    if (parsed.data.stream) {
+      return createSseResponse(result.response);
+    }
+    return c.json(QueryResponseSchema.parse(result.response));
   });
 
   app.post('/api/v1/query/:queryId/feedback', async (c) => {
+    const auth = authenticate(c.req.raw);
     const body = await readJsonBody(c.req.raw);
     const parsed = FeedbackRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -130,13 +205,24 @@ export function createQueryApp(options: QueryApiOptions = {}) {
       );
     }
     const queryId = c.req.param('queryId');
-    logger.info('Feedback accepted for baseline contract check', {
+    const queryLog = await repository.getQueryLog(auth.tenantId, queryId).catch(() => null);
+    if (queryLog === null || queryLog.userId !== auth.userId) {
+      throw notFound('Query not found');
+    }
+    await repository.createFeedback({
+      tenantId: auth.tenantId,
+      queryLogId: queryId,
+      userId: auth.userId,
+      rating: parsed.data.rating,
+      ...(parsed.data.comment === undefined ? {} : { comment: parsed.data.comment }),
+    });
+    logger.info('Query feedback accepted', {
       queryId,
+      rating: parsed.data.rating,
+      tenantId: auth.tenantId,
       traceId: c.get('traceId'),
     });
-    // 501 bis die Query-Persistenz in H5.4 implementiert ist; das Antwortschema
-    // ist bereits Teil des API-Vertrags.
-    throw notImplemented('Feedback persistence follows with the query pipeline in H5.4.');
+    return c.json(FeedbackAcceptedSchema.parse({ accepted: true }));
   });
 
   app.notFound((c) => {

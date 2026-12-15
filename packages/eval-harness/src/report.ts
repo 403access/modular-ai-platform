@@ -31,6 +31,9 @@ export function renderMarkdownReport(run: EvalRunResult): string {
     `| ACL-Leak-Rate | ${formatPercent(metrics.aclLeakRate)} | – |`,
     `| Fehler | ${metrics.errorCount} | 0 |`,
     `| Ø Latenz (Fixture) | ${metrics.averageLatencyMs.toFixed(2)} ms | – |`,
+    `| p95-Latenz | ${metrics.p95LatencyMs.toFixed(2)} ms | ${run.gateConfig.maxP95LatencyMs === undefined ? '–' : `≤ ${run.gateConfig.maxP95LatencyMs} ms`} |`,
+    `| Faithfulness (Judge v1) | ${formatPercent(metrics.faithfulness)} | ${run.gateConfig.minFaithfulness === undefined ? '–' : `≥ ${formatPercent(run.gateConfig.minFaithfulness)}`} |`,
+    `| Citation Precision (Judge v1) | ${formatPercent(metrics.citationPrecision)} | ${run.gateConfig.minCitationPrecision === undefined ? '–' : `≥ ${formatPercent(run.gateConfig.minCitationPrecision)}`} |`,
     '',
   ];
 
@@ -59,7 +62,7 @@ export function renderMarkdownReport(run: EvalRunResult): string {
   }
   lines.push(
     '',
-    '> E0-Smoke-Lauf zur Validierung von Harness, Metriken und ACL-Gate. Kein G1-/G2-Qualitätsnachweis.',
+    '> Judge v1 ist ein deterministischer Token-Overlap-Judge (kein LLM-Judge) zur reproduzierbaren Baseline-Kalibrierung. Ein LLM-/menschlich kalibrierter Judge auf Referenzhardware ist für die formale G1-Abnahme in H5.5 nachzuziehen.',
     '',
   );
   return lines.join('\n');

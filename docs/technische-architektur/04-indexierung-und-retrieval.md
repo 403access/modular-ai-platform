@@ -63,6 +63,16 @@ class IndexAdapter(Protocol):
 `metadata`. Backend-spezifische Scores werden nur innerhalb eines Backends verglichen; die
 Fusion erfolgt rangbasiert (RRF).
 
+> **Umsetzungsstand H5.4:** `packages/index-adapters` stellt `PgVectorIndexAdapter` (pgvector-HNSW
+> `vector_cosine_ops` + `tsvector`-GIN + Pflicht-ACL/Tenant/Generation-Filter) und die
+> Hybrid-Retrieval-Funktion mit RRF (k=60), Reranking über das Gateway (Fallback RRF), Tokenbudget
+> und Top-8-Auswahl bereit. `apps/query-api` authentifiziert per HS256-Service-Token, prüft
+> Zitationsmarker gegen den übergebenen Kontext, verweigert bei fehlender Evidenz
+> (`insufficient_evidence`) oder ungültigen Zitaten (`blocked`), streamt per SSE
+> (`status` → `citations` → `token` → `done`) und persistiert Query-Metadaten ohne Rohinhalte sowie
+> Feedback. Die sprachspezifische Analyzer-Wahl, RLS-Policies, echte Cross-Encoder-Modelle und
+> Qdrant/OpenSearch-Adapter bleiben Erweiterungen.
+
 ## 2. Indexschema (logisch)
 
 Jeder indexierbare Chunk trägt:

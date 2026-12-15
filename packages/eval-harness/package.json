@@ -13,7 +13,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "eval:smoke": "bun run src/cli.ts run --suite g0-smoke"
+    "eval:smoke": "bun run src/cli.ts run --suite g0-smoke",
+    "eval:g1": "bun run src/cli.ts run --suite g1-baseline --target fixture-cited",
+    "eval:acl": "bun run src/cli.ts run --suite g4-acl --target fixture"
   },
   "dependencies": {
     "@map/core": "workspace:*",

@@ -257,6 +257,7 @@ export const chunks = pgTable(
     index('chunks_document_idx').on(table.documentId),
     index('chunks_tenant_generation_idx').on(table.tenantId, table.indexGeneration, table.isActive),
     index('chunks_search_vector_idx').using('gin', table.searchVector),
+    index('chunks_embedding_hnsw_idx').using('hnsw', table.embedding.op('vector_cosine_ops')),
   ],
 );
 
@@ -327,5 +328,53 @@ export const pipelineVersions = pgTable(
   },
   (table) => [
     uniqueIndex('pipeline_versions_pipeline_version_uq').on(table.pipelineId, table.version),
+  ],
+);
+
+// ---- H5.4: Query-Logs, Feedback und Query-Pfad -----------------------------------------------
+
+export const queryLogs = pgTable(
+  'query_log',
+  {
+    id: varchar('id', { length: 64 }).primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    userId: text('user_id').notNull(),
+    queryHash: varchar('query_hash', { length: 64 }).notNull(),
+    queryType: varchar('query_type', { length: 32 }),
+    filters: jsonb('filters').$type<Record<string, unknown>>().notNull().default({}),
+    answerMode: varchar('answer_mode', { length: 16 }).notNull(),
+    status: varchar('status', { length: 32 }).notNull(),
+    statusDetail: text('status_detail'),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    tokenUsage: jsonb('token_usage').$type<Record<string, unknown>>().notNull().default({}),
+    modelRoute: varchar('model_route', { length: 128 }).notNull(),
+    citationIds: jsonb('citation_ids').$type<string[]>().notNull().default([]),
+    retrieval: jsonb('retrieval').$type<Record<string, unknown>>().notNull().default({}),
+    traceId: varchar('trace_id', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('query_log_tenant_created_idx').on(table.tenantId, table.createdAt),
+    index('query_log_tenant_user_idx').on(table.tenantId, table.userId),
+    index('query_log_trace_idx').on(table.traceId),
+  ],
+);
+
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull(),
+    queryLogId: varchar('query_log_id', { length: 64 })
+      .notNull()
+      .references(() => queryLogs.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    rating: varchar('rating', { length: 8 }).notNull(),
+    comment: text('comment'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('feedback_tenant_query_idx').on(table.tenantId, table.queryLogId),
+    index('feedback_query_idx').on(table.queryLogId),
   ],
 );

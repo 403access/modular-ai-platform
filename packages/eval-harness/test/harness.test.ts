@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { loadDataset } from '../src/dataset';
-import { fixtureTarget, leakyFixtureTarget } from '../src/fixtures';
+import { citedFixtureTarget, fixtureTarget, leakyFixtureTarget } from '../src/fixtures';
 import { runEvaluation } from '../src/runner';
 import { SUITES } from '../src/suites';
 
@@ -82,5 +82,58 @@ describe('E0 eval harness', () => {
     });
     await Bun.write(tempPath, `${line}\n${line}\n`);
     await expect(loadDataset(tempPath)).rejects.toThrow('Duplicate example id');
+  });
+});
+
+describe('G1 baseline and ACL suite (H5.4)', () => {
+  test('G1 baseline meets all gate thresholds with the cited fixture target', async () => {
+    const suite = requireSuite('g1-baseline');
+    const dataset = await loadDataset(suite.datasetPath);
+    const run = await runEvaluation({
+      suite: suite.id,
+      dataset,
+      target: citedFixtureTarget,
+      gateConfig: suite.gate,
+    });
+    expect(run.gate.passed).toBe(true);
+    expect(run.metrics.aclLeakExamples).toBe(0);
+    expect(run.metrics.recallAtK).toBeGreaterThanOrEqual(0.85);
+    expect(run.metrics.citationPresenceRate).toBeGreaterThanOrEqual(0.95);
+    expect(run.metrics.faithfulness).toBeGreaterThanOrEqual(0.9);
+    expect(run.metrics.citationPrecision).toBeGreaterThanOrEqual(0.95);
+    expect(run.metrics.p95LatencyMs).toBeLessThanOrEqual(8000);
+  });
+
+  test('ACL suite contains at least 25 overlapping/deny/cross-tenant scenarios and passes', async () => {
+    const suite = requireSuite('g4-acl');
+    const dataset = await loadDataset(suite.datasetPath);
+    expect(dataset.length).toBeGreaterThanOrEqual(25);
+    const run = await runEvaluation({
+      suite: suite.id,
+      dataset,
+      target: fixtureTarget,
+      gateConfig: suite.gate,
+    });
+    expect(run.metrics.aclLeakExamples).toBe(0);
+    expect(run.gate.passed).toBe(true);
+    expect(dataset.some((example) => example.tags.includes('deny-wins'))).toBe(true);
+    expect(dataset.some((example) => example.tags.includes('cross-tenant'))).toBe(true);
+    expect(
+      dataset.some(
+        (example) =>
+          example.principal.group_ids.length > 1 ||
+          (example.principal.user_id === 'user:alice' &&
+            example.principal.group_ids.includes('group:hr')),
+      ),
+    ).toBe(true);
+
+    const leaky = await runEvaluation({
+      suite: suite.id,
+      dataset,
+      target: leakyFixtureTarget,
+      gateConfig: suite.gate,
+    });
+    expect(leaky.gate.passed).toBe(false);
+    expect(leaky.metrics.aclLeakExamples).toBeGreaterThan(0);
   });
 });

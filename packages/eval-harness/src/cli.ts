@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadDataset } from './dataset';
-import { fixtureTarget, leakyFixtureTarget } from './fixtures';
+import { citedFixtureTarget, fixtureTarget, leakyFixtureTarget } from './fixtures';
 import { renderMarkdownReport, writeReports } from './report';
 import { runEvaluation } from './runner';
 import type { EvalTarget } from './schema';
@@ -16,7 +16,7 @@ function usage(): string {
     '',
     'Optionen:',
     '  --suite <id>           Suite aus src/suites.ts (Pflicht)',
-    '  --target <name>        fixture (Standard) | fixture-leaky',
+    '  --target <name>        fixture (Standard) | fixture-cited | fixture-leaky',
     '  --dataset <pfad>       Optionaler JSONL-Pfad (überschreibt Suite-Dataset)',
     '  --out <verzeichnis>    Report-Verzeichnis (Standard: reports)',
     '  --min-recall <0..1>    Optionales Recall-Gate',
@@ -30,10 +30,14 @@ function selectTarget(name: string): EvalTarget {
   switch (name) {
     case 'fixture':
       return fixtureTarget;
+    case 'fixture-cited':
+      return citedFixtureTarget;
     case 'fixture-leaky':
       return leakyFixtureTarget;
     default:
-      throw new Error(`Unknown target "${name}" (supported: fixture, fixture-leaky)`);
+      throw new Error(
+        `Unknown target "${name}" (supported: fixture, fixture-cited, fixture-leaky)`,
+      );
   }
 }
 
@@ -95,6 +99,9 @@ async function main(): Promise<number> {
   console.log(`\nmap-eval: ${run.suite} (target=${run.target}, dataset=${run.datasetVersion})`);
   console.log(
     `Beispiele: ${metrics.totalExamples} | Recall@k: ${(metrics.recallAtK * 100).toFixed(1)} % | Citation Presence: ${(metrics.citationPresenceRate * 100).toFixed(1)} % | Abstention: ${(metrics.abstentionAccuracy * 100).toFixed(1)} % | ACL-Leaks: ${metrics.aclLeakExamples}`,
+  );
+  console.log(
+    `Faithfulness: ${(metrics.faithfulness * 100).toFixed(1)} % | Citation Precision: ${(metrics.citationPrecision * 100).toFixed(1)} % | p95: ${metrics.p95LatencyMs.toFixed(2)} ms`,
   );
   console.log(`Gate: ${gate.passed ? 'BESTANDEN' : 'FEHLGESCHLAGEN'}`);
   for (const failure of gate.failures) {

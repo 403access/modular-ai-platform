@@ -22,7 +22,6 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
-  CircleDashed,
   Clock3,
   Cloud,
   Database,
@@ -78,8 +77,8 @@ const LAYERS: Layer[] = [
     number: '03',
     title: 'KI-Gateway & Governance',
     description:
-      'Alle Modellaufrufe laufen über LiteLLM; Presidio schützt PII vor externen Routen. Der typisierte Gateway-Client und Mock sind bereits im Monorepo.',
-    examples: 'LiteLLM · Presidio · Gateway-Client · EU-first',
+      'Alle Modellaufrufe (Chat, Embeddings, Rerank) laufen über LiteLLM; Query-Prompts mit Zitierpflicht und Fail-Closed-Zitationsprüfung sind aktiv. Presidio-PII-Schutz folgt in H6.',
+    examples: 'LiteLLM · Query-Prompts · Zitate · PII später',
     milestone: 'H5.4',
     status: 'in_progress',
     icon: ShieldCheck,
@@ -104,7 +103,7 @@ const APPS = [
   },
   {
     name: 'query-api',
-    role: 'Hono-Query-Plane: Vertrag & Health; Retrieval/Zitate folgen in H5.4',
+    role: 'Hono-Query-Plane: Auth/Tenant-Bindung, Hybrid-Retrieval, Zitate, Verweigerung, SSE, Feedback',
   },
   {
     name: 'worker',
@@ -118,13 +117,13 @@ const PACKAGES = [
   { name: '@map/domain', role: 'ACL-Fail-Closed, Zitationsvalidierung, Pipeline-Spec-Validierung' },
   {
     name: '@map/api',
-    role: 'Zod-Verträge für Query, System, Connectors, Quellen/Sync, Problem Details, SSE-Events',
+    role: 'Zod-Verträge für Query, System, Connectors, Quellen/Sync, Pipelines, Problem Details, SSE',
   },
   { name: '@map/api-client', role: 'Typisierter Fetch-Client + TanStack-Query-Hooks' },
   { name: '@map/ui', role: 'shadcn/ui-Komponenten (Button, Badge, Card, Alert, …) + cn()' },
   {
     name: '@map/db',
-    role: 'Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-Repositories',
+    role: 'Drizzle-Schema, Migrationen, Workspace-/Quellen-/SyncRun-/Job-/Chunk-/Pipeline-/Query-Log-Repositories',
   },
   {
     name: '@map/pipeline',
@@ -141,11 +140,14 @@ const PACKAGES = [
   { name: '@map/connector-web', role: 'Web-Crawler: SSRF-Schutz, robots.txt, ETag/Hash-Delta' },
   { name: '@map/connector-s3', role: 'S3: paginiertes Listing, Prefix-ACL, Delta/Löschung' },
   { name: '@map/connector-m365', role: 'Microsoft Graph read-only: Delta, Permissions, 429-Retry' },
-  { name: '@map/index-adapters', role: 'IndexAdapter-Vertrag + In-Memory-Referenz mit ACL-Filter' },
+  {
+    name: '@map/index-adapters',
+    role: 'pgvector-HNSW + tsvector-GIN-Adapter, RRF-Fusion, Reranking-Fallback, In-Memory-Referenz',
+  },
   { name: '@map/gateway-client', role: 'Typisierter Chat-/Embedding-/Rerank-Client für LiteLLM' },
   {
     name: '@map/eval-harness',
-    role: 'E0-Smoke-Harness: G0/G4-Datasets, Metriken, ACL-Gate, Reports',
+    role: 'Eval-Harness: G0/G1/G4-Datasets, Recall/Faithfulness/Citation-Precision/p95, ACL-Gate, Reports',
   },
 ];
 
@@ -174,14 +176,14 @@ const ROLLOUT = [
   {
     id: 'H5.4',
     title: 'Hybrid-Index & Query-API mit Quellenangaben',
-    status: 'next' as const,
+    status: 'done' as const,
     description:
-      'pgvector + FTS, RRF-Fusion, Reranking, ACL-Durchsetzung im Query-Pfad, Zitationsvalidierung und G1-Evaluation.',
+      'pgvector-HNSW + tsvector/GIN, RRF-Fusion, Reranking mit Fallback, ACL-Fail-Closed im Query-Pfad, zitierte Antworten, SSE, Feedback, G1-Baseline und 33 ACL-Szenarien sind umgesetzt.',
   },
   {
     id: 'H5.5',
     title: 'Admin-Studio (Minimum) & MVP-Abnahme',
-    status: 'planned' as const,
+    status: 'next' as const,
     description:
       'Quellen-Assistent, Pipeline-Ansicht, Query-Playground, Compose-Referenz-Deployment und Release v0.1.0.',
   },
@@ -767,7 +769,11 @@ function ArchitectureSection() {
           <ol className="grid gap-3 text-sm md:grid-cols-3">
             {[
               ['1', 'Quellen', 'SMB, Web, S3, M365 → Connector-SDK (H5.2)'],
-              ['2', 'Pipeline', 'Parse → Chunk → Enrich → Embed → Index (H5.3)'],
+              [
+                '2',
+                'Pipeline & Query',
+                'Parse → Chunk → Enrich → Embed → Index (H5.3) → Hybrid-Retrieval & Zitate (H5.4)',
+              ],
               ['3', 'Query', 'Hybrid-Retrieval, ACL-Filter, Rerank, Zitate (H5.4)'],
               ['4', 'Gateway', 'LiteLLM + Mock/EU-Modellroute; Presidio bei externen Routen'],
               ['5', 'Daten', 'PostgreSQL/pgvector, Redis, MinIO – Drizzle-Migrationen'],
@@ -815,9 +821,6 @@ function RolloutSection({ docsUrl }: { docsUrl: string }) {
                 <div className="mt-0.5">
                   {step.status === 'done' && <CheckCircle2 className="size-5 text-emerald-600" />}
                   {step.status === 'next' && <Clock3 className="size-5 text-amber-600" />}
-                  {step.status === 'planned' && (
-                    <CircleDashed className="size-5 text-muted-foreground" />
-                  )}
                 </div>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
