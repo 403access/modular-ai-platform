@@ -75,10 +75,38 @@ liegen zugrunde?
 und werden in H5/H7 anhand von Prototypen und Lasttests überprüft; Änderungen erfordern ein
 neues oder ersetzendes ADR.
 
+## H4.2 – Konnektor- & Ingestion-Layer
+
+**Ziel:** Quellen unterschiedlichster Art einheitlich, ausfallsicher und berechtigungskonform
+erschließen – ohne dass die Pipeline-Engine für jeden Quelltyp geändert werden muss.
+
+**Umfang:**
+
+- Connector-SDK-Vertrag (Lifecycle, Methoden, Config-Schema, Fehlertaxonomie) und Plugin-Paketierung.
+- Sync-Ablauf mit Checkpoints, Delta-Erkennung, Idempotenz und Wiederaufnahme.
+- canonical Document Model und ACL-/Principal-Sync inklusive Löschpropagation.
+- Parser- und Normalisierungskette (Docling, Tika, Tesseract, Formate, Tabellen, Sprache).
+- Secrets, Rate-Limits, Backpressure, Web-Crawler-Sandbox und Contract-Tests.
+
+**Lieferobjekt:** [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Ein neuer Konnektor kann als Plugin ergänzt werden, ohne Kernmodule zu ändern.
+- [x] ACL-, Delta- und Löschpfad sind für jeden Konnektor verpflichtend beschrieben.
+- [x] Fehlerklassen und Retry-Verhalten sind eindeutig definiert.
+- [x] Parser-Adapter liefern ein normalisiertes Dokumentmodell mit Seiten-/Abschnittsinformation.
+- [x] Crawler- und Dateizugriffe sind gegen SSRF/Missbrauch abgesichert.
+
+**Abhängigkeiten/Risiken:** Konkrete API-Grenzen von DocuWare, DATEV und SAP werden in H6.1
+per Spike geprüft. Risiko: uneinheitliche Delta-Fähigkeiten → Reconciliation-Scans und
+Fortschrittsberichte pro Quelle.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
 - [H3 – Produktarchitektur & UX-Konzept](./04-h3-produktarchitektur-und-ux.md)
 - [Produktarchitektur](../produktarchitektur/01-produktarchitektur.md)
+- [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
 - [Systemübersicht](../technische-architektur/01-systemuebersicht.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
