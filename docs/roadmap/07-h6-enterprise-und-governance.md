@@ -112,6 +112,64 @@ Testzugang ist das größte Risiko → Spike in Woche 17, frühzeitige Partnersc
 DocuWare-Integrator. NFS-ACLs sind je nach Umgebung unvollständig → fail-closed und klare
 Dokumentation. Exchange-Daten sind besonders sensibel → PII-/Retention-Prüfung vor Pilot.
 
+## H6.2 – Active-Directory-/Entra-ID-ACL-Synchronisation
+
+**Ziel:** Berechtigungen aus Windows-/Microsoft-Umgebungen zuverlässig in die Suche übersetzen:
+Wer ist wer, welche Gruppen enthält der Nutzer effektiv, und welche Dokumente darf er sehen?
+
+**Umfang:**
+
+1. **Identitätsquellen:**
+   - **Entra ID** über Microsoft Graph (Benutzer, Gruppen, transitive Mitgliedschaften,
+     gelöschte Objekte, Delta-Queries).
+   - **On-Premises Active Directory** über LDAP/Kerberos (Benutzer, Gruppen, verschachtelte
+     Gruppen, SID-Auflösung) – auch für SMB-ACLs.
+   - **Lokale/Nicht-AD-Quellen:** manuelle Principal-Zuordnung für Sonderfälle, klar
+     gekennzeichnet und auditierbar.
+2. **Principal- und Mitgliedschaftsmodell:**
+   - `principal` mit `source_system`, `external_id`, `type`, `status` (aktiv/deaktiviert/gelöscht).
+   - `group_membership` inklusive `valid_from`/`valid_to`; Verarbeitung von
+     Gruppenauflösungen (verschachtelte Gruppen, Zyklen, gelöschte Gruppen).
+   - Zeitliche Versionierung, damit Audit und Nachvollziehbarkeit gegeben sind.
+3. **SID-/Objekt-ID-Mapping:**
+   - SMB-/NTFS-SIDs werden über AD auf Benutzer/Gruppen abgebildet; Entra-IDs über Graph.
+   - Unbekannte SIDs/Gruppen → `unresolved` → betroffene Dokumente `acl_status=partial`
+     (fail-closed), Admin-Warnung mit Liste.
+4. **Query-Zeit-Auflösung:**
+   - Effektive Principals eines Nutzers = direkter Principal + alle transitiven Gruppen;
+     Caching pro Nutzer/Session mit kurzer TTL (z. B. 5 min).
+   - Cache-Invalidierung bei Mitgliedschaftsänderung über `acl_epoch` (global oder pro
+     Gruppe/Nutzer), damit Rechteänderungen ohne vollständige Neuindexierung wirken.
+   - OIDC-Gruppen-Claims können als zusätzliche Quelle dienen, ersetzen aber nicht den
+     vollständigen Sync.
+5. **Berechtigungs-Simulation und Diagnose:**
+   - Admin-/Auditor-Werkzeug: „Welche Dokumente sind für Testnutzer X sichtbar?“ (nur
+     Metadaten/Counts, keine unberechtigten Inhalte).
+   - Sync-Report: Anzahl Principals, Gruppen, unauflösbare Referenzen, Änderungen.
+6. **Tests (G4):**
+   - Direkte Benutzerrechte, Gruppenrechte, verschachtelte Gruppen, Deny-Regeln, gemischte
+     Quellen (SMB + SharePoint + DocuWare), gelöschte/gesperrte Nutzer, unbekannte SIDs.
+   - Erwartung: ACL-Leak = 0, keine fälschlich ausgeblendeten berechtigten Treffer unter
+     definierten Testbedingungen.
+
+**Lieferobjekte:** `packages/identity-sync` (AD/Entra-Adapter), Principal-/Membership-Sync-Jobs,
+Cache-Invalidierungsmechanismus, Simulations-API, G4-Testsuite, Admin-Dokumentation.
+
+**Akzeptanzkriterien:**
+
+- [ ] Ein Benutzer mit 100+ Gruppen (inkl. Verschachtelung) wird korrekt und in < 1 s
+      aufgelöst (gecacht).
+- [ ] Entfernen eines Nutzers aus einer Gruppe oder Deaktivieren eines Kontos wirkt innerhalb
+      des Freshness-Ziels (Ziel ≤ 15 min) auf den Indexfilter, ohne Reindex.
+- [ ] Unauflösbare SIDs/Gruppen führen zu `partial` und nicht zu einer Freigabe.
+- [ ] G4-Testsuite läuft in CI und blockiert Merges bei jedem ACL-Leak.
+- [ ] Audit-Events protokollieren Sync-Läufe, unauflösbare Referenzen und Simulationszugriffe.
+
+**Abhängigkeiten/Risiken:** AD-/LDAP-Zugang und Service-Accounts beim Kunden sind
+voraussetzungsreich; große Verzeichnisse (100k+ Nutzer) erfordern inkrementelles Delta und
+Partitionierung. Risiko: Gruppenexpansion wird langsam → materialisierte Sichten/Caching;
+Rechteänderungen werden verzögert → Alarm bei Sync-Verzug, Fail-Closed bei `stale`.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
