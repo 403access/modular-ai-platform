@@ -168,6 +168,55 @@ Gruppen); im MVP werden nicht auswertbare Fälle bewusst fail-closed behandelt. 
 benötigen einen Linux-Testcontainer mit Samba; Graph-Tests einen dedizierten Test-Tenant.
 Risiko: Rate-Limits/Throttling → Backoff, Synchronisation in Partitionen.
 
+## H5.3 – Ingestion- & Pipeline-Runner
+
+**Ziel:** Änderungen aus Quellen zuverlässig, wiederaufnehmbar und idempotent durch die
+Pipeline (Parsing → Anreicherung → Chunking → Embedding → Indexierung) führen.
+
+**Umfang:**
+
+1. **Durable Job-Queue (ADR-011):** PostgreSQL-Tabellen `job` und `outbox_event`; Worker-Loop
+   mit `FOR UPDATE SKIP LOCKED`, Heartbeats, Sichtbarkeits-Timeout, Retry/Backoff, Dead-Letter,
+   Dedupe-Keys; Queue-Pools `ingest`, `evaluation`, `maintenance`.
+2. **Pipeline-Spec & Validierung:** JSON-Schema für `map/v1`, Pydantic-Modelle, Validierungsstufen
+   (Schema, Semantik, Kompatibilität, Policy), Versionierung/Veröffentlichung als Grundlage für
+   H5.5.
+3. **Knoten:**
+   - `parser`: Docling-Adapter (PDF, DOCX, HTML, XLSX-Basis), Tika-Adapter (Formatbreite),
+     optional Tesseract-OCR; normalisiertes Dokument mit Seiten/Blöcken/Tabellen.
+   - `metadata_enricher`: Spracherkennung (DE/EN/FR), Titel, Dokumenttyp, Datums-, Vertrags-/
+     Parteien-Extraktion (regelbasiert).
+   - `chunker`: struktur-/überschreibungsbasiert, Tokenlimits, Overlap, Tabellen als ganze
+     Blöcke, stabile `chunk_id`.
+   - `embedder`: Batch-Aufrufe an das Gateway, Embedding-Cache in Redis, Fehlerbehandlung.
+   - `index_writer`: pgvector-Upsert + tsvector-Update + Chunks/ACL-Metadaten in PostgreSQL,
+     Outbox für Reconciliation.
+4. **Dry-Run:** 3–5 Dokumente durch die Pipeline in einer Sandbox, Vorschau von Chunks,
+   Metadaten, Tokenverbrauch und Parser-Warnungen; keine Schreibwirkung auf den produktiven Index.
+5. **Idempotenz und Wiederaufnahme:** Deterministische Chunk-IDs, Zwischenartefakte im
+   Objektspeicher, Versionsvergleich, Tombstones, Dedupe über Outbox.
+6. **Index-Generationen:** `index_generation`-Spalte und aktiver Pointer; Grundlage für
+   Rollback/Reindex.
+
+**Lieferobjekte:** `packages/pipeline`, `apps/worker`, Migrationen für Jobs/Outbox/Chunks,
+Pipeline-API (`/pipelines`, Versionen, validate, publish, runs), Parser-/Chunker-Tests mit
+Golden-Files.
+
+**Akzeptanzkriterien:**
+
+- [ ] Ein Web-/SMB-Dokument durchläuft die Pipeline in ≤ 60 s (5-seitiges PDF, Referenzumgebung)
+      und ist danach abfragbar.
+- [ ] Ein erneuter Lauf für unveränderte Dokumente erzeugt keine neuen Chunks/Vektoren.
+- [ ] Abbruch mitten im Lauf + Neustart verliert keine Dokumente und erzeugt keine Duplikate.
+- [ ] Löschung in der Quelle entfernt Chunks/Vektoren innerhalb des Freshness-Ziels.
+- [ ] Dry-Run zeigt Chunks mit Seiten-/Abschnittsbezug und Tokenzahl in der API/CLI.
+- [ ] Parser-Fehler eines Dokuments stoppen den Lauf nicht; Fehlerklasse und Report sind korrekt.
+
+**Abhängigkeiten/Risiken:** Docling/Tika-Ressourcenbedarf (RAM/CPU) → Worker-Limits und
+Batch-Steuerung. Risiko: uneinheitliche PDF-Qualität → Golden-Files und Parsing-Metriken aus
+H2.3; OCR standardmäßig nur bei Bedarf. Embedding-Modellwahl wird in H5.4 evaluiert, muss aber
+bereits hier konfigurierbar sein.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
