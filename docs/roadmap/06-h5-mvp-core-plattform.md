@@ -117,6 +117,57 @@ ohne Reibungsverluste aufbauen können.
 erstmals praktisch validiert. Risiko: Zu viele CI-Gates verlangsamen die frühe Iteration →
 Pflicht-Gates schlank halten (< 10 min), erweiterte Scans nächtlich.
 
+## H5.2 – Connector-SDK & Baseline-Konnektoren
+
+**Ziel:** Vier Quellentypen zuverlässig anbinden und mit einem einheitlichen SDK absichern,
+sodass weitere Konnektoren in H6 ohne Eingriff in Kernmodule ergänzt werden können.
+
+**Umfang:**
+
+| Konnektor | MVP-Umfang | Bewusst nicht im MVP |
+| --- | --- | --- |
+| **SMB/CIFS** | Lesezugriff auf Freigaben/Unterpfade, Include-/Exclude-Regeln, NTFS-ACL-Snapshot (SIDs), Change-Notify + periodischer Abgleich, Größenlimits | DFS, SMB1, Schreibzugriff, vollständige AD-Gruppenauflösung (H6.2) |
+| **Web-Crawler** | HTTP/HTTPS, Sitemap/RSS, ETag/Last-Modified/Hash, `robots.txt`, Tiefen-/Seitenlimits, Egress-Allowlist, SSRF-Schutz | JavaScript-Rendering (optionales Feature-Flag), Login-Formulare, Suchmaschinen |
+| **S3-kompatibel** | Bucket/Prefix, Listing, ETag/Last-Modified, Metadaten, optionale Prefix-ACL als „public/internal“ | Bucket-Policies als vollständige ACL, Event-Notifications (optional) |
+| **Microsoft 365 (read-only)** | SharePoint-Sites/OneDrive-Libraries über Graph, Delta-Queries, Item-Berechtigungen (Vererbung/unique permissions) soweit über Graph verfügbar, `acl_status=partial` bei nicht auflösbaren Fällen | Exchange, Teams, Schreibzugriff, Sensitivity-Label-Auswertung |
+
+**Technische Aufgaben:**
+
+1. **Connector-SDK:** Protokoll (`validate_config`, `healthcheck`, `discover`, `sync`, `fetch`,
+   `fetch_acl`, optional `sync_principals`), Kontextobjekte (Secrets, Rate-Limiter, Logger,
+   Checkpoint), Contract-Test-Kit.
+2. **SMB-Konnektor:** Pfadnormalisierung, Share-/Ordner-Traversierung, Change-Notify-Worker,
+   Security-Descriptor-Leser (SIDs → `Principal`-Referenzen mit Status `unresolved`),
+   Reconciliation-Scan.
+3. **Web-Konnektor:** URL-Frontier mit Allowlist, Redirect-Prüfung, DNS-/IP-Sperren gegen
+   private Netze, Content-Type-Erkennung, Hash-/ETag-Vergleich, `robots.txt`-Parser.
+4. **S3-Konnektor:** Paginierter Listing, Objekt-Metadaten, Streaming-Download in den
+   Objektspeicher, Prefix-Filter, Versions-/Delete-Marker-Behandlung.
+5. **M365-Konnektor:** OAuth-App mit minimalen Application Permissions (Sites.Read.All,
+   Files.Read.All), Graph-Delta pro Drive/Site, Berechtigungsabruf, Umgang mit 429/Retry-After,
+   `acl_status=partial` für nicht auswertbare Freigaben.
+6. **Sync-API und Reports:** `POST /sources/{id}/test`, `POST /sources/{id}/sync`,
+   `GET /sync-runs/{id}` mit Zählern, Fehlerklassen, ACL-Abdeckung.
+7. **Contract-Tests:** Test-Container/Test-Server (Samba, MinIO, lokaler HTTP-Server, Graph-Mock)
+   für Voll-Sync, Delta, Löschung, ACL, Fehlerfälle, Idempotenz.
+
+**Lieferobjekte:** `packages/connector-sdk`, `connectors/smb`, `connectors/web`,
+`connectors/s3`, `connectors/m365`, Contract-Test-Suite, API-Endpunkte für Quellen/Sync.
+
+**Akzeptanzkriterien:**
+
+- [ ] Jeder Baseline-Konnektor besteht die Contract-Tests (vollständig, Delta, Löschung, ACL).
+- [ ] SMB-ACLs werden als `Principal`-Referenzen gespeichert; nicht auflösbare SIDs führen zu
+      `acl_status=partial` (Dokument nicht abfragbar).
+- [ ] Web-Crawler blockiert private/link-local/Metadaten-IPs und respektiert Größenlimits.
+- [ ] M365-Sync läuft mit einem Test-Tenant und dokumentierten App-Berechtigungen.
+- [ ] Ein zweiter Sync-Lauf mit unveränderten Daten erzeugt keine neuen Versionen/Chunks.
+
+**Abhängigkeiten/Risiken:** M365-Berechtigungssemantik ist komplex (Vererbung, „shared with“,
+Gruppen); im MVP werden nicht auswertbare Fälle bewusst fail-closed behandelt. SMB-Tests
+benötigen einen Linux-Testcontainer mit Samba; Graph-Tests einen dedizierten Test-Tenant.
+Risiko: Rate-Limits/Throttling → Backoff, Synchronisation in Partitionen.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
