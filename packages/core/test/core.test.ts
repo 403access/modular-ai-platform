@@ -14,7 +14,9 @@ import {
   notFound,
   ok,
   redact,
+  signServiceToken,
   unwrapOr,
+  verifyServiceToken,
 } from '../src';
 
 describe('result helpers', () => {
@@ -102,5 +104,45 @@ describe('logger redaction', () => {
   test('createLogger returns chainable child logger', () => {
     const logger = createLogger('test', { component: 'unit' }).child({ tenant: 't1' });
     expect(typeof logger.info).toBe('function');
+  });
+});
+
+describe('service tokens', () => {
+  test('signs and verifies claims with tenant binding, groups and roles', () => {
+    const token = signServiceToken(
+      {
+        sub: 'user:alice',
+        tenantId: 'tenant-1',
+        groups: ['group:legal'],
+        roles: ['query:read'],
+        now: new Date('2026-12-15T10:00:00Z'),
+        expiresInSeconds: 60,
+      },
+      'test-secret',
+    );
+    const verified = verifyServiceToken(token, 'test-secret', {
+      now: new Date('2026-12-15T10:00:30Z'),
+    });
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.claims).toMatchObject({
+        sub: 'user:alice',
+        tid: 'tenant-1',
+        groups: ['group:legal'],
+        roles: ['query:read'],
+      });
+    }
+  });
+
+  test('rejects tampered, expired, malformed and wrong-secret tokens', () => {
+    const token = signServiceToken(
+      { sub: 'user:alice', tenantId: 'tenant-1', expiresInSeconds: 60, now: new Date(1000) },
+      'test-secret',
+    );
+    expect(verifyServiceToken(token, 'other-secret').ok).toBe(false);
+    expect(verifyServiceToken(`${token}x`, 'test-secret').ok).toBe(false);
+    expect(verifyServiceToken('not-a-jwt', 'test-secret').ok).toBe(false);
+    expect(verifyServiceToken(token, 'test-secret', { now: new Date(120_000) }).ok).toBe(false);
+    expect(verifyServiceToken('', 'test-secret').ok).toBe(false);
   });
 });
