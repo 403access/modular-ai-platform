@@ -172,6 +172,47 @@ Zahlungsbereitschaft ab (H2.1, H8.3-Interviews). Risiko: Zu niedrige Preise gef�
 Finanzierung, zu hohe Preise blockieren Piloten → Staffelung, Pilotrabatt, Wertnachweis über
 Evaluations- und Zeitersparnis-Business-Case.
 
+## H8.4 – Google-for-Startups-Antrag, Cloud-Credits & Partnernetzwerk
+
+**Ziel:** Die in H1.4 identifizierten Google-Programme operativ erschließen: Anträge
+fristgerecht und mit authentischen Unterlagen einreichen, Credits kontrolliert für Entwicklung
+und Validierung einsetzen und das Partnernetzwerk (Google Cloud, Accelerator-Mentoren,
+DocuWare-/Microsoft-Ökosystem) aufbauen.
+
+**Umfang:**
+
+- **Antrags-Fahrplan:** Cloud Program (KI-Schiene), Accelerator: Europe and Israel (passender
+  Call), AI Futures Fund (später, bei Traction); Fristen, Verantwortliche, Abhängigkeiten.
+- **Unterlagen:** echte Unternehmenswebsite (Team, Produkt, Architektur, Traktion, Kontakt),
+  geschäftliche Domain-E-Mail, Pitch-Deck, One-Pager, Demo-Video, Architekturdiagramm,
+  Datenlokations-/DSGVO-Kurzfassung, Credits-Budgetplan.
+- **Narrativ-Bausteine:** Problem, Lösung, Warum jetzt, Warum Europa/Souveränität, Warum
+  Google Cloud (EU-Regionen, Gemini/Gemma, Vertex AI), Was Credits finanzieren (und was nicht),
+  Team, Traktion, Meilensteine.
+- **Google-Cloud-Setup:** Organisation/Projekte, Billing-Account (18-stellige ID), IAM,
+  Kostenstellen/Budgets/Alarme, EU-Regionen (z. B. `europe-west3`), AVV/DPA, Deaktivierung
+  unnötiger Dienste, keine produktiven Kundendaten.
+- **Credits-Governance:** Allokation (H1.4), Verbrauchsmonitoring, Monatsreview,
+  Nachweisführung, Regeln für Drittanbieter-Modelle/Maps, Eskalation bei Budgetüberschreitung.
+- **Partnernetzwerk:** Google-Cloud-Partnerkontakte, Accelerator-Mentoren, Co-Marketing,
+  DocuWare-/Microsoft-Partner für Konnektoren und Pilotkunden.
+
+**Lieferobjekt:** [Google-for-Startups-Antrag & Credits-Governance](../go-to-market/04-google-foerderantrag.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Alle Antragsunterlagen und Narrativ-Bausteine sind mit Owner und Frist hinterlegt.
+- [x] Google-Cloud-Setup und Credits-Governance (Budgets, Rollen, Review, Nachweise) sind definiert.
+- [x] Der Antragstellungsprozess vermeidet die typischen Stolpersteine (Platzhalter-Website,
+  Freemail, unklare Mittelverwendung, fehlende EU-Datenlokation).
+- [x] Widerspruch zwischen Cloud-Credits und Self-Hosting-Positionierung ist klar aufgelöst.
+- [x] Meilensteine (eingereicht/bewilligt/erste Nutzung) sind im Förder-Fahrplan terminiert.
+
+**Abhängigkeiten/Risiken:** Die Bewilligung ist nicht planbar; die Finanzplanung bleibt ohne
+Credits tragfähig. Website-/Demo-Assets hängen von H5/H6-Releases ab → Antrag ggf. in zwei
+Stufen (Cloud Program früh, Accelerator nach MVP-Demo). Risiko: Ablehnung wegen generischer
+KI-Website → Inhalte von echten Personen/Ergebnissen, keine Platzhalter.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
