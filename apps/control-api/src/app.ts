@@ -7,6 +7,8 @@ import {
   SYSTEM_ROUTES,
   type SystemInfo,
   SystemInfoSchema,
+  type WorkspaceContract,
+  WorkspaceListSchema,
 } from '@map/api';
 import {
   API_VERSION,
@@ -14,11 +16,12 @@ import {
   appVersion,
   createLogger,
   DEFAULT_EDITION,
+  dependencyUnavailable,
   newTraceId,
   PLATFORM_NAME,
   type ProblemDetails,
 } from '@map/core';
-import { checkDatabase } from '@map/db';
+import { checkDatabase, listWorkspaces as listWorkspaceRecords } from '@map/db';
 import { Hono } from 'hono';
 
 export type ControlApiOptions = {
@@ -27,6 +30,7 @@ export type ControlApiOptions = {
   docsUrl?: string;
   databaseUrl?: string;
   databaseCheck?: () => Promise<boolean>;
+  listWorkspaces?: () => Promise<WorkspaceContract[]>;
 };
 
 type AppEnv = {
@@ -87,6 +91,8 @@ export function createControlApp(options: ControlApiOptions = {}) {
   const databaseCheck =
     options.databaseCheck ??
     (() => checkDatabase(options.databaseUrl, { timeoutSeconds: 2 }).catch(() => false));
+  const listWorkspaces =
+    options.listWorkspaces ?? (() => listWorkspaceRecords(options.databaseUrl));
 
   const app = new Hono<AppEnv>();
 
@@ -125,6 +131,20 @@ export function createControlApp(options: ControlApiOptions = {}) {
       capabilities: baselineCapabilities(),
     };
     return c.json(SystemInfoSchema.parse(body));
+  });
+
+  app.get(SYSTEM_ROUTES.workspaces, async (c) => {
+    try {
+      const items = await listWorkspaces();
+      return c.json(WorkspaceListSchema.parse({ items }));
+    } catch (error) {
+      logger.error('Failed to list workspaces from PostgreSQL via Drizzle', {
+        traceId: c.get('traceId'),
+        error:
+          error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+      throw dependencyUnavailable('Workspace data is temporarily unavailable.');
+    }
   });
 
   app.notFound((c) => {

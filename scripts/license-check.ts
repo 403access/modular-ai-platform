@@ -125,6 +125,8 @@ async function workspacePackageJsons(): Promise<Array<{ dir: string; json: Packa
       if (json !== null) result.push({ dir, json });
     }
   }
+  const e2eManifest = await readJson(join(ROOT, 'e2e', 'package.json'));
+  if (e2eManifest !== null) result.push({ dir: 'e2e', json: e2eManifest });
   return result;
 }
 

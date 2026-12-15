@@ -1,5 +1,5 @@
 import type { Capability } from '@map/api';
-import { useQueryHealth, useSystemInfo } from '@map/api-client';
+import { useQueryHealth, useSystemInfo, useWorkspaces } from '@map/api-client';
 import {
   Alert,
   AlertDescription,
@@ -20,6 +20,7 @@ import {
 import {
   ArrowUpRight,
   BookOpen,
+  Building2,
   CheckCircle2,
   CircleDashed,
   Clock3,
@@ -366,6 +367,77 @@ function EvalHarnessCard() {
   );
 }
 
+function WorkspacesCard({
+  workspaces,
+  onRetry,
+}: {
+  workspaces: ReturnType<typeof useWorkspaces>;
+  onRetry: () => void;
+}) {
+  const items = workspaces.data?.items ?? [];
+  return (
+    <Card className="h-full">
+      <CardHeader>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Building2 className="size-4" />
+          Workspaces
+        </div>
+        <CardTitle className="text-xl">Mandanten</CardTitle>
+        <CardDescription>Gelesen aus PostgreSQL über Drizzle ORM</CardDescription>
+        {workspaces.data !== undefined && (
+          <CardAction>
+            <Badge variant={items.length > 0 ? 'success' : 'secondary'}>
+              {items.length} {items.length === 1 ? 'Workspace' : 'Workspaces'}
+            </Badge>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {workspaces.isLoading && (
+          <>
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+          </>
+        )}
+        {!workspaces.isLoading && workspaces.error !== null && (
+          <SectionError
+            title="Workspaces nicht verfügbar"
+            message={
+              workspaces.error instanceof Error ? workspaces.error.message : 'Unbekannter Fehler'
+            }
+            onRetry={onRetry}
+            retrying={workspaces.isFetching}
+          />
+        )}
+        {!workspaces.isLoading && workspaces.error === null && items.length === 0 && (
+          <p className="leading-relaxed text-muted-foreground">
+            Noch keine Workspaces angelegt. Der E2E-Test seedet einen Demo-Workspace über Drizzle
+            und prüft ihn in dieser Karte.
+          </p>
+        )}
+        {!workspaces.isLoading && workspaces.error === null && items.length > 0 && (
+          <ul className="space-y-2">
+            {items.slice(0, 4).map((workspace) => (
+              <li
+                key={workspace.id}
+                className="flex items-center justify-between gap-2 rounded-lg border bg-background/60 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{workspace.name}</p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">
+                    {workspace.slug}
+                  </p>
+                </div>
+                <Badge variant="outline">{workspace.edition}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function OverviewSection({
   capabilities,
   loading,
@@ -654,6 +726,7 @@ export function App() {
   const { activeSection, darkMode, setActiveSection, toggleDarkMode } = useStudioStore();
   const systemInfo = useSystemInfo();
   const queryHealth = useQueryHealth();
+  const workspaces = useWorkspaces();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -739,7 +812,7 @@ export function App() {
       </section>
 
       <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <div className="relative z-10 -mt-8 grid gap-4 md:grid-cols-3">
+        <div className="relative z-10 -mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <ControlApiCard
             info={systemInfo}
             isLoading={systemInfo.isLoading}
@@ -748,6 +821,7 @@ export function App() {
             retrying={systemInfo.isFetching}
           />
           <QueryApiCard query={queryHealth} onRetry={() => void queryHealth.refetch()} />
+          <WorkspacesCard workspaces={workspaces} onRetry={() => void workspaces.refetch()} />
           <EvalHarnessCard />
         </div>
 

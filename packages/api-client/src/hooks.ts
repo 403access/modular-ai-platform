@@ -3,6 +3,7 @@ import { type ApiClient, defaultApiClient } from './client';
 
 export const queryKeys = {
   systemInfo: ['system', 'info'] as const,
+  workspaces: ['system', 'workspaces'] as const,
   queryHealth: ['query', 'health'] as const,
 };
 
@@ -20,6 +21,15 @@ export function useQueryHealth(client: ApiClient = defaultApiClient) {
     queryKey: queryKeys.queryHealth,
     queryFn: () => client.getQueryHealth(),
     staleTime: 15_000,
+    retry: 1,
+  });
+}
+
+export function useWorkspaces(client: ApiClient = defaultApiClient) {
+  return useQuery({
+    queryKey: queryKeys.workspaces,
+    queryFn: () => client.listWorkspaces(),
+    staleTime: 30_000,
     retry: 1,
   });
 }

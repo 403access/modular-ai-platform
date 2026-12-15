@@ -33,6 +33,27 @@ describe('api client', () => {
     expect(calls).toEqual(['http://api.test/api/v1/system/info']);
   });
 
+  test('lists Drizzle-backed workspaces', async () => {
+    const client = createApiClient({
+      fetchImpl: async () =>
+        jsonResponse({
+          items: [
+            {
+              id: '00000000-0000-4000-8000-000000000001',
+              slug: 'demo',
+              name: 'Demo Workspace',
+              edition: 'community',
+              createdAt: '2026-12-15T10:00:00.000Z',
+              updatedAt: '2026-12-15T10:00:00.000Z',
+            },
+          ],
+        }),
+    });
+    const result = await client.listWorkspaces();
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.name).toBe('Demo Workspace');
+  });
+
   test('converts Problem Details responses into ApiClientError', async () => {
     const client = createApiClient({
       fetchImpl: async () =>
