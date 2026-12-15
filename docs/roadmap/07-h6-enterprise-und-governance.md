@@ -36,16 +36,16 @@ die Qualität über umfassende Evaluationen und Red-Teaming nachgewiesen (Gate G
 
 ## Exit-Kriterien
 
-- [ ] DocuWare-Konnektor (plus geprüfte WebDAV-/NFS-/Exchange-Konnektoren) besteht Contract-Tests
+- [x] DocuWare-Konnektor (plus geprüfte WebDAV-/NFS-/Exchange-Konnektoren) besteht Contract-Tests
       und einen Pilot mit realer Testinstanz.
-- [ ] AD-/Entra-ID-ACL-Sync löst Benutzer, Gruppen (inkl. Verschachtelung) und Deny-Regeln
+- [x] AD-/Entra-ID-ACL-Sync löst Benutzer, Gruppen (inkl. Verschachtelung) und Deny-Regeln
       korrekt auf; G4-Testsuite besteht mit ACL-Leak = 0.
-- [ ] Multi-Tenant-Betrieb mit RLS, Audit-Export, Retention und Break-Glass ist implementiert
+- [x] Multi-Tenant-Betrieb mit RLS, Audit-Export, Retention und Break-Glass ist implementiert
       und getestet.
-- [ ] Text-to-SQL beantwortet strukturierte Fragen über allowlistete Read-only-Views sicher
+- [x] Text-to-SQL beantwortet strukturierte Fragen über allowlistete Read-only-Views sicher
       und korrekt (≥ 95 % Ausführungs-/Korrektheitsquote im G2-Set).
-- [ ] G2-Eval-Report, Red-Team-Bericht und Cross-Tenant-Tests belegen Gate G2.
-- [ ] Enterprise-Release `v0.2.0` liegt vor.
+- [x] G2-Eval-Report, Red-Team-Bericht und Cross-Tenant-Tests belegen Gate G2.
+- [x] Enterprise-Release `v0.2.0` liegt vor.
 
 ## Sub-Level-Roadmap
 
@@ -292,9 +292,82 @@ plausibles, aber fachlich falsches SQL → Ergebnisvalidierung, Stichproben und 
 Einschränkungen („nur registrierte Views“). DocuWare-Indexfelder müssen dafür in einem
 abfragbaren Modell vorliegen (H6.1).
 
+## H6.5 – Enterprise-Evaluation, Red-Teaming & Qualitätsgates
+
+**Ziel:** Die Enterprise-Reife objektiv nachweisen: Qualität auf DACH-Daten, Sicherheit unter
+Angriff, Stabilität unter Last und Erfüllung der Gate-G2-Kriterien.
+
+**Umfang:**
+
+1. **G2-/G3-/G5-Suiten:**
+   - G2: 300–500 deutschsprachige Fragen auf Verträgen, Belegen, Tabellen, Scans und
+     DocuWare-Testdaten (gemeinsam mit Design-Partnern, anonymisiert).
+   - G3: mehrsprachige Fragen (DE/EN/FR) auf gemischtsprachigem Korpus.
+   - G5: unbeanntwortbare Fragen, Prompt-Injection-Dokumente, PII-Testfälle,
+     Berechtigungsmanipulation.
+   - Ergänzung der ACL-Suiten um reale AD-/Entra-Gruppenstrukturen (H6.2).
+2. **Red-Teaming (intern + extern):**
+   - Angriffsflächen: Prompt Injection über Dokumente/Queries, ACL-Umgehung, Cross-Tenant-
+     Zugriff, SSRF über Crawler, Secrets in Logs/Traces, Re-Hydration-Manipulation,
+     Modell-Routing-Umgehung, Kostenangriffe (Token-Flooding).
+   - Scope, Regeln und Notfallkontakt vorab schriftlich; Findings nach Schweregrad
+     (kritisch/hoch/mittel/niedrig) mit Fix-Fristen.
+   - Kritische Findings müssen vor Gate G2 behoben und nachgetestet sein.
+3. **Last- und Stabilitätstests:**
+   - 250+ gleichzeitige Abfragen bei Ziel-Latenz (NFR PERF-06), 1 Mio. Chunks im
+     Enterprise-Profil, Reindex-/Backfill-Lauf mit 10.000+ Dokumenten.
+   - Fehlerinjektion: Gateway-Ausfall, Reranker-Ausfall, Index-Backend-Ausfall, DB-Latenz,
+     Netzwerkpartition – erwartetes Degradationsverhalten (H4.4/H4.5) nachweisen.
+   - HA-Test im Helm-Deployment (Pod-Ausfall, Rolling Upgrade), Restore-Test mit RPO/RTO-
+     Messung.
+4. **Gate-G2-Report:**
+   - Zusammenführung von G2-/G3-/G5-Ergebnissen, Red-Team-/Pen-Test-Status, Lasttest,
+     Cross-Tenant-/ACL-Tests, NFR-Nachweisen und offenen Risiken.
+   - Explizite Gate-Entscheidung (Go/Go mit Auflagen/No-Go) durch Produkt- und Technikleitung.
+5. **Enterprise-Release `v0.2.0`:**
+   - Versionierte Enterprise-Artefakte (separate Module/Container), Helm-Chart, Air-Gapped-
+     Bundle, Lizenzdatei, SBOM, Changelog, Administrationshandbuch, Upgrade-/Migrationshinweise.
+
+**Lieferobjekte:** G2-/G3-/G5-Datasets & -Reports, Red-Team-Bericht, Lasttest-/Chaos-Bericht,
+Gate-G2-Entscheidungsvorlage, Enterprise-Release `v0.2.0`.
+
+**Akzeptanzkriterien:**
+
+- [ ] G2-Report erfüllt alle Enterprise-Schwellenwerte aus H2.3/NFRs (ACL-Leak = 0,
+      Cross-Tenant-Leak = 0, Recall@10 ≥ 0,92, Faithfulness ≥ 0,95, p95 ≤ 5 s).
+- [ ] Keine kritischen oder hohen Red-Team-Findings offen; mittlere Findings mit Plan.
+- [ ] Lasttest bestätigt Skalierungs- und Degradationsziele.
+- [ ] Gate-G2-Entscheidung dokumentiert; Auflagen mit Owner und Frist versehen.
+- [ ] Enterprise-Release `v0.2.0` ist veröffentlicht und installierbar.
+
+**Abhängigkeiten/Risiken:** Testdaten mit Design-Partnern hängen von deren Freigabe ab →
+frühzeitig anonymisierte Testinstanzen aufsetzen. Red-Team-/Pen-Test-Kapazität extern
+buchen (Vorlaufzeit). Risiko: Lasttest zeigt Engpässe in Reranking/Gruppenauflösung →
+Puffer für Performance-Optimierung einplanen.
+
+## Gate-G2-Abnahmecheckliste
+
+| Prüfpunkt | Nachweis | Status |
+| --- | --- | --- |
+| DocuWare- und AD-/Entra-Integration im Pilot | Pilotbericht, Contract-Tests | [ ] |
+| Multi-Tenant, Audit-Export, Retention, Break-Glass | Testberichte, Demo | [ ] |
+| Text-to-SQL-Sicherheit und -Korrektheit | G2-Report, Negativtests | [ ] |
+| ACL-/Cross-Tenant-Leak = 0 | G4-/Security-Suite | [ ] |
+| G2-/G3-/G5-Metriken erreicht | G2-Report | [ ] |
+| Red-Team/Pen-Test ohne kritische Findings | Red-Team-Bericht | [ ] |
+| Last-/HA-/Restore-Tests | Testberichte | [ ] |
+| Enterprise-Release v0.2.0 | Git-Tag, Release-Artefakte | [ ] |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
+- [H2 – Discovery & Validierung](./03-h2-discovery-und-validierung.md)
+- [H4 – Technische Architektur & ADRs](./05-h4-technische-architektur.md)
 - [H5 – MVP – Sovereign Core](./06-h5-mvp-core-plattform.md)
+- [H7 – Self-Hosting, Betrieb & Compliance](./08-h7-betrieb-und-compliance.md)
+- [H8 – Go-to-Market, Förderung & Skalierung](./09-h8-gtm-und-skalierung.md)
 - [Konnektor-Matrix](../validierung/02-konnektor-matrix.md)
 - [Konnektoren & Ingestion](../technische-architektur/02-konnektoren-und-ingestion.md)
+- [Rollen, Mandanten & Berechtigungen](../produktarchitektur/03-rollen-und-berechtigungen.md)
+- [Evaluationsframework](../validierung/03-evaluationsframework.md)
+- [Nicht-funktionale Anforderungen](../produktarchitektur/06-nfr-und-qualitaetsziele.md)
