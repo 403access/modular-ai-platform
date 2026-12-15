@@ -1,7 +1,18 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "stream",
-  "globalPassThroughEnv": ["DCO_BASE_REF", "DCO_HEAD_REF"],
+  "globalPassThroughEnv": [
+    "CONTROL_API_URL",
+    "DATABASE_URL",
+    "DCO_BASE_REF",
+    "DCO_HEAD_REF",
+    "DEMO_SEED_URL",
+    "DEMO_STUDIO_URL",
+    "POSTGRES_DB",
+    "POSTGRES_USER",
+    "QUERY_API_TOKEN_SECRET",
+    "RESTORE_CONFIRM"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

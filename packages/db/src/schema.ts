@@ -378,3 +378,22 @@ export const feedback = pgTable(
     index('feedback_query_idx').on(table.queryLogId),
   ],
 );
+
+// ---- H5.5: Basis-Benutzer-/Rollenverwaltung je Workspace -------------------------------
+
+export const workspaceMembers = pgTable(
+  'workspace_members',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    principal: text('principal').notNull(),
+    role: varchar('role', { length: 16 }).notNull().default('query'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('workspace_members_tenant_principal_uq').on(table.tenantId, table.principal),
+    index('workspace_members_tenant_idx').on(table.tenantId),
+  ],
+);

@@ -24,6 +24,7 @@ async function main(): Promise<void> {
     'index_generations',
     'query_log',
     'feedback',
+    'workspace_members',
   ];
   const missingTables: string[] = [];
   try {

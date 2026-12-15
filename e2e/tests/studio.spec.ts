@@ -1,12 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { cleanupWorkspace, E2E_WORKSPACE_NAME, E2E_WORKSPACE_SLUG, seedWorkspace } from './helpers';
+import {
+  cleanupWorkspace,
+  E2E_WORKSPACE_NAME,
+  E2E_WORKSPACE_SLUG,
+  loginStudio,
+  queryToken,
+  seedWorkspace,
+} from './helpers';
+
+let studioToken = '';
 
 test.describe('Studio Web-App (browser E2E)', () => {
   test.beforeAll(async () => {
-    await seedWorkspace({
+    const workspace = await seedWorkspace({
       slug: E2E_WORKSPACE_SLUG,
       name: E2E_WORKSPACE_NAME,
       edition: 'community',
+    });
+    studioToken = queryToken({
+      tenantId: workspace.id,
+      userId: 'user:studio',
+      groups: ['group:internal'],
     });
   });
 
@@ -20,7 +34,7 @@ test.describe('Studio Web-App (browser E2E)', () => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (error) => pageErrors.push(error));
 
-    await page.goto('/');
+    await loginStudio(page, studioToken);
 
     await expect(page).toHaveTitle('Modular AI Platform – Studio');
     await expect(
@@ -38,7 +52,9 @@ test.describe('Studio Web-App (browser E2E)', () => {
 
     // Live-Daten aus PostgreSQL über Drizzle ORM.
     await expect(page.getByText('Mandanten', { exact: true })).toBeVisible();
-    await expect(page.getByText(E2E_WORKSPACE_NAME, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('main').getByText(E2E_WORKSPACE_NAME, { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText(E2E_WORKSPACE_SLUG, { exact: true })).toBeVisible();
 
     // Fähigkeitslandkarte aus der Control API.
@@ -54,7 +70,7 @@ test.describe('Studio Web-App (browser E2E)', () => {
   test('switches sections through Zustand state and renders architecture and rollout content', async ({
     page,
   }) => {
-    await page.goto('/');
+    await loginStudio(page, studioToken);
     const nav = page.getByRole('navigation', { name: 'Studio-Bereiche' });
 
     await nav.getByRole('button', { name: 'Architektur' }).click();
@@ -76,7 +92,7 @@ test.describe('Studio Web-App (browser E2E)', () => {
   });
 
   test('shows the H5.2 connector catalog from the Control API', async ({ page }) => {
-    await page.goto('/');
+    await loginStudio(page, studioToken);
     const nav = page.getByRole('navigation', { name: 'Studio-Bereiche' });
     await nav.getByRole('button', { name: 'Konnektoren' }).click();
 
@@ -98,7 +114,7 @@ test.describe('Studio Web-App (browser E2E)', () => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (error) => pageErrors.push(error));
 
-    await page.goto('/');
+    await loginStudio(page, studioToken);
     const html = page.locator('html');
     await expect(html).not.toHaveClass(/dark/);
 

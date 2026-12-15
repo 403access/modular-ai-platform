@@ -36,6 +36,13 @@
       "when": 1797374396040,
       "tag": "0004_dashing_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797376281126,
+      "tag": "0005_great_chronomancer",
+      "breakpoints": true
     }
   ]
 }

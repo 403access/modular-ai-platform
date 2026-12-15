@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Modular AI Platform – souveräner Builder für Datenaggregation, semantische Indexierung und LLM-gestützte Abfrage im europäischen Raum.",
+  "description": "Modular AI Platform \u2013 souver\u00e4ner Builder f\u00fcr Datenaggregation, semantische Indexierung und LLM-gest\u00fctzte Abfrage im europ\u00e4ischen Raum.",
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "apps/*",
@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "dev": "turbo run dev",
-    "dev:infra": "docker compose -f deploy/compose/docker-compose.yml up -d --wait postgres redis object-store mock-llm litellm",
+    "dev:infra": "docker compose --profile core -f deploy/compose/docker-compose.yml up -d --wait postgres redis object-store mock-llm litellm",
     "dev:stack": "bun run dev:infra && bun run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.scripts.json",
@@ -33,9 +33,14 @@
     "security:secret-scan": "bun run scripts/secret-scan.ts",
     "security:license": "bun run scripts/license-check.ts",
     "security:dco": "bun run scripts/check-dco.ts",
-    "up": "docker compose -f deploy/compose/docker-compose.yml up -d --build --wait",
-    "down": "docker compose -f deploy/compose/docker-compose.yml down",
-    "compose:config": "docker compose -f deploy/compose/docker-compose.yml config -q",
+    "up": "docker compose --profile core -f deploy/compose/docker-compose.yml up -d --build --wait",
+    "down": "docker compose --profile core -f deploy/compose/docker-compose.yml down",
+    "compose:config": "docker compose --profile core --profile local-ai --profile tls -f deploy/compose/docker-compose.yml config -q",
+    "doctor": "bun run scripts/doctor.ts",
+    "seed:demo": "bun run scripts/seed-demo.ts",
+    "ops:backup": "bun run scripts/backup.ts",
+    "ops:restore": "bun run scripts/restore.ts",
+    "release:sbom": "bun run scripts/sbom.ts",
     "e2e": "bun run --cwd e2e test:e2e",
     "e2e:install": "bun run --cwd e2e install:browsers",
     "docs:dev": "docusaurus start",
@@ -63,7 +68,8 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "turbo": "^2.11.15",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "postgres": "^4.3.0"
   },
   "trustedDependencies": [
     "@biomejs/biome",

@@ -1,5 +1,11 @@
 import type { Capability } from '@map/api';
-import { useConnectors, useQueryHealth, useSystemInfo, useWorkspaces } from '@map/api-client';
+import {
+  createApiClient,
+  useConnectors,
+  useQueryHealth,
+  useSystemInfo,
+  useWorkspaces,
+} from '@map/api-client';
 import {
   Alert,
   AlertDescription,
@@ -18,25 +24,36 @@ import {
   Skeleton,
 } from '@map/ui';
 import {
+  Activity,
   ArrowUpRight,
   BookOpen,
   Building2,
   CheckCircle2,
-  Clock3,
   Cloud,
   Database,
+  FolderOpen,
   GitBranch,
   Globe,
   Layers3,
   Moon,
   Plug,
   RefreshCw,
+  Search,
   Server,
   ShieldCheck,
   Sun,
   Terminal,
+  Users,
 } from 'lucide-react';
-import { type ComponentType, type ReactNode, useEffect } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { decodeTokenClaims, INPUT_CLASS } from './admin/common';
+import { EvaluationSection } from './admin/EvaluationSection';
+import { LoginScreen } from './admin/LoginScreen';
+import { MembersSection } from './admin/MembersSection';
+import { PipelinesSection } from './admin/PipelinesSection';
+import { PlaygroundSection } from './admin/PlaygroundSection';
+import { SourcesSection } from './admin/SourcesSection';
+import { completeOidcLogin, oidcConfigFromEnv } from './auth/oidc';
 import { type StudioSection, useStudioStore } from './store/studio';
 
 const DOCS_FALLBACK_URL = 'https://403access.github.io/modular-ai-platform/';
@@ -183,9 +200,9 @@ const ROLLOUT = [
   {
     id: 'H5.5',
     title: 'Admin-Studio (Minimum) & MVP-Abnahme',
-    status: 'next' as const,
+    status: 'done' as const,
     description:
-      'Quellen-Assistent, Pipeline-Ansicht, Query-Playground, Compose-Referenz-Deployment und Release v0.1.0.',
+      'Admin-Studio mit Login, Quellen-Assistent, Pipeline-Ansicht/Dry-Run, Query-Playground, G1-Report und Mitgliedern; Compose-Profile minimal/core/local-ai/tls, Doctor, Backup/Restore, Demo-Seed und Quickstart. Frische-VM-, Usability- und formale G1-Abnahme bleiben als Betriebsaufgaben dokumentiert.',
   },
 ];
 
@@ -195,6 +212,11 @@ const SECTIONS: Array<{
   icon: ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Übersicht', icon: Layers3 },
+  { id: 'sources', label: 'Quellen', icon: FolderOpen },
+  { id: 'pipelines', label: 'Pipelines', icon: GitBranch },
+  { id: 'playground', label: 'Query-Playground', icon: Search },
+  { id: 'evaluation', label: 'Evaluation', icon: Activity },
+  { id: 'members', label: 'Mitglieder', icon: Users },
   { id: 'connectors', label: 'Konnektoren', icon: Plug },
   { id: 'architecture', label: 'Architektur', icon: GitBranch },
   { id: 'rollout', label: 'Nächste Schritte', icon: Terminal },
@@ -820,7 +842,6 @@ function RolloutSection({ docsUrl }: { docsUrl: string }) {
               <li key={step.id} className="flex gap-3">
                 <div className="mt-0.5">
                   {step.status === 'done' && <CheckCircle2 className="size-5 text-emerald-600" />}
-                  {step.status === 'next' && <Clock3 className="size-5 text-amber-600" />}
                 </div>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -829,7 +850,6 @@ function RolloutSection({ docsUrl }: { docsUrl: string }) {
                     </span>
                     <p className="font-medium leading-tight">{step.title}</p>
                     {step.status === 'done' && <Badge variant="success">umgesetzt</Badge>}
-                    {step.status === 'next' && <Badge variant="warning">als Nächstes</Badge>}
                   </div>
                   <p className="text-sm leading-relaxed text-muted-foreground">
                     {step.description}
@@ -889,14 +909,44 @@ function RolloutSection({ docsUrl }: { docsUrl: string }) {
 }
 
 export function App() {
-  const { activeSection, darkMode, setActiveSection, toggleDarkMode } = useStudioStore();
+  const { activeSection, darkMode, token, setActiveSection, setToken, toggleDarkMode, logout } =
+    useStudioStore();
   const systemInfo = useSystemInfo();
   const queryHealth = useQueryHealth();
   const workspaces = useWorkspaces();
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const authClient = useMemo(
+    () =>
+      createApiClient({
+        ...(token === null ? {} : { headers: { Authorization: `Bearer ${token}` } }),
+      }),
+    [token],
+  );
+  const claims = decodeTokenClaims(token);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
+
+  useEffect(() => {
+    const config = oidcConfigFromEnv();
+    if (config === null || token !== null) return;
+    if (!new URLSearchParams(window.location.search).has('code')) return;
+    void completeOidcLogin(config)
+      .then((accessToken) => {
+        if (accessToken !== null) setToken(accessToken);
+      })
+      .catch(() => undefined);
+  }, [token, setToken]);
+
+  const firstWorkspaceId = workspaces.data?.items[0]?.id ?? null;
+  useEffect(() => {
+    if (workspaceId === null && firstWorkspaceId !== null) setWorkspaceId(firstWorkspaceId);
+  }, [workspaceId, firstWorkspaceId]);
+
+  if (token === null) {
+    return <LoginScreen />;
+  }
 
   const docsUrl = systemInfo.data?.docsUrl ?? DOCS_FALLBACK_URL;
   const infoError =
@@ -909,17 +959,32 @@ export function App() {
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <Layers3 className="size-5" />
             </div>
             <div>
               <p className="text-sm font-semibold leading-tight">Modular AI Platform</p>
-              <p className="text-xs text-muted-foreground">Studio · H5.1 Baseline</p>
+              <p className="text-xs text-muted-foreground">Studio · H5.5 MVP-Baseline</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Workspace auswählen"
+              className={`${INPUT_CLASS} w-auto max-w-52 py-1.5 text-xs`}
+              value={workspaceId ?? ''}
+              onChange={(event) => setWorkspaceId(event.target.value || null)}
+            >
+              {(workspaces.data?.items ?? []).map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>
+                  {workspace.name}
+                </option>
+              ))}
+            </select>
+            <Badge variant="secondary" className="hidden text-xs md:inline-flex">
+              {claims?.sub ?? 'Token'} · {claims?.roles?.join(', ') ?? 'keine Rolle'}
+            </Badge>
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <a href={docsUrl} target="_blank" rel="noreferrer">
                 <BookOpen />
@@ -937,6 +1002,9 @@ export function App() {
             >
               {darkMode ? <Sun /> : <Moon />}
             </Button>
+            <Button variant="outline" size="sm" onClick={logout}>
+              Abmelden
+            </Button>
           </div>
         </div>
       </header>
@@ -945,14 +1013,15 @@ export function App() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(45,212,191,0.22),transparent_45%)]" />
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
           <Badge variant="secondary" className="mb-5 bg-white/10 text-teal-200">
-            H5.1 · Engineering Baseline
+            H5.5 · Admin-Studio & MVP-Baseline
           </Badge>
           <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
             Souveräne KI-Infrastruktur, jetzt als lauffähiges Fundament.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
             Ein Bun-/TypeScript-Monorepo mit React, shadcn/ui, TanStack Query und Zustand – plus
-            Hono-APIs, PostgreSQL/pgvector, LiteLLM-Gateway, Eval-Harness und CI-Gates.
+            Hono-APIs, PostgreSQL/pgvector, LiteLLM-Gateway, Hybrid-Query mit Zitaten, Eval-Harness
+            und CI-Gates.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild size="lg">
@@ -1025,6 +1094,19 @@ export function App() {
               retrying={systemInfo.isFetching}
             />
           )}
+          {activeSection === 'sources' && (
+            <SourcesSection client={authClient} workspaceId={workspaceId} />
+          )}
+          {activeSection === 'pipelines' && (
+            <PipelinesSection client={authClient} workspaceId={workspaceId} />
+          )}
+          {activeSection === 'playground' && (
+            <PlaygroundSection client={authClient} workspaceId={workspaceId} />
+          )}
+          {activeSection === 'evaluation' && <EvaluationSection client={authClient} />}
+          {activeSection === 'members' && (
+            <MembersSection client={authClient} workspaceId={workspaceId} />
+          )}
           {activeSection === 'connectors' && <ConnectorsSection />}
           {activeSection === 'architecture' && <ArchitectureSection />}
           {activeSection === 'rollout' && <RolloutSection docsUrl={docsUrl} />}
@@ -1036,7 +1118,7 @@ export function App() {
           <p>
             Modular AI Platform · Version {systemInfo.data?.version ?? '0.1.0'} · Community-Baseline
           </p>
-          <p>H5.1 Engineering Baseline – Demo-Oberfläche ohne produktive Daten.</p>
+          <p>H5.5 MVP-Baseline – Demo-/Referenzumgebung, formale Abnahme ausstehend.</p>
         </div>
       </footer>
     </div>

@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H5 – Engineering-Baseline, Baseline-Konnek
 | **Phase** | 1 – MVP |
 | **Zeitfenster** | Wochen 5–20 (16 Wochen) |
 | **Abhängigkeiten** | H2 (validierter Scope), H3 (Produktarchitektur/NFRs), H4 (Technische Architektur/ADRs) |
-| **Status** | In Umsetzung (H5.1–H5.4 umgesetzt, H5.5 geplant) |
+| **Status** | In Umsetzung (H5.1–H5.5 Code-Baseline umgesetzt; formale Abnahme/Release-Tag offen) |
 | **PR-Titel** | `docs(h5): MVP – Sovereign Core Roadmap` |
 
 ## Ziel
@@ -55,7 +55,7 @@ respektieren. Der MVP ist als Open-Core-Release (`v0.1.0`) über Docker Compose 
 | **H5.2** | Connector-SDK & Baseline-Konnektoren | Connector-SDK, SMB-, Web-, S3- und M365-read-only-Konnektoren, Contract-Tests | Jeder Konnektor besteht Contract-Tests inkl. Delta, Löschung, ACL-Snapshot; Sync-Report in der API. | 15 PT | Abgeschlossen (Code + Contract-Tests; realer M365-Test-Tenant offen) |
 | **H5.3** | Ingestion- & Pipeline-Runner | Job-Queue/Worker, Parser-/Chunker-/Enricher-/Embedder-/Index-Writer-Knoten, Dry-Run | Dokument fließt idempotent durch Pipeline; Re-Run erzeugt keine Duplikate; Chunks mit Seitenbezug. | 15 PT | Abgeschlossen (Code; Docling/Tika/OCR-Sidecars optional offen) |
 | **H5.4** | Hybrid-Index & Query-API mit Quellenangaben und ACL-Filter | pgvector/FTS-Adapter, Hybrid-Retrieval, Reranking, Query-API, Zitationsvalidierung, Verweigerung | ACL-Leak = 0; G1-Metriken erreicht; API-Vertrag inkl. SSE und Fehlerfällen implementiert. | 15 PT | Abgeschlossen (Code + Baseline-Report; echte Modelle/LLM-Judge in H5.5 offen) |
-| **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Geplant |
+| **H5.5** | Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme | Studio-Basis, Compose-Referenz, `doctor`, Backup/Restore, Abnahmebericht, Release v0.1.0 | UJ-01–UJ-05 bestanden; Installation ≤ 1 Tag; Abnahmebericht G1; Release veröffentlicht. | 10 PT | Abgeschlossen (Code + Tooling; Frische-VM-/Usability-/formale Abnahme offen) |
 
 **Gesamtaufwand (Richtwert):** ca. 60 Personentage Entwicklung + 10 PT Dokumentation/Abnahme.
 Bei einem Kernteam von 2–3 Entwickler:innen entspricht das dem 16-Wochen-Fenster.
@@ -429,6 +429,31 @@ Puffer für einen Iterationszyklus einplanen. Risiko: lokale LLM-Qualität reich
 EU-gehostete Route als Option dokumentieren, Default bleibt souverän. Reranker-Latenz auf CPU
 kann p95-Ziel gefährden → GPU-/Batch-Profil oder kleineres Modell evaluieren.
 
+**Umsetzungsstand H5.5 (Code-PR):**
+
+- **Admin-Studio (`apps/web`):** Login per Service-Token (Dev/Referenz) und optionalem OIDC
+  Authorization Code + PKCE; Workspace-Auswahl; Quellen-Assistent (Konnektor/Config/Test/Sync/
+  ACL-Abdeckung/Historie); Pipeline-Ansicht (Versionen, Validierung, Publish, Runs, Dry-Run);
+  Query-Playground (Antwort, Zitate, Quellensprung, Feedback); G1-Report-Ansicht;
+  Mitglieder-/Rollen-Basisverwaltung.
+- **Control API:** `GET/POST/DELETE …/members` (Drizzle-Tabelle `workspace_members`, Migration
+  `0005`) und `GET /api/v1/evaluations/g1` (deterministischer G1-Baseline-Report inkl.
+  Modellkandidaten).
+- **Referenz-Deployment:** Compose-Profile `minimal`/`core`/`local-ai`/`tls` inkl. optionalem
+  Caddy-TLS-Reverse-Proxy und vLLM/TEI-Services mit LiteLLM-Routen `local-chat`/`local-embed`/
+  `local-rerank`; `make up` nutzt `--profile core`; `.env.example` und Quickstart-Doku aktualisiert.
+- **Betriebswerkzeuge:** `doctor` (Runtime, Docker, Compose-Konfiguration, Speicher, Services,
+  DB-Migrationen, Secret-Hygiene, TLS), `ops:backup`/`ops:restore` (pg_dump custom + SHA-256-
+  Manifest, Restore mit Bestätigungspflicht und automatisiertem Test in temporäre DB), `seed:demo`
+  (Workspace/Quelle/Pipeline/Demo-Token), `release:sbom` (CycloneDX 1.5) und `CHANGELOG.md`.
+- **E2E (20 Tests):** Admin-Studio-Flows UJ-01–UJ-03 inkl. Dry-Run, Playground-Zitat/Feedback,
+  G1-Report und Mitglieder; `doctor`, Backup/Restore-Test, Demo-Seed; bestehende H5.1–H5.4-Suiten
+  bleiben grün.
+- **Offen (Betriebsaufgaben):** Frische-VM-Installationsprotokoll, Usability-Test mit 3–5 Personen,
+  reale Modellmessungen/LLM-Judge auf Referenzhardware, OIDC-Test gegen realen IdP, Release-Tag
+  `v0.1.0` nach Abschluss dieser Punkte; Control-API-Auth-Härtung. Siehe
+  `docs/betrieb/07-mvp-abnahmebericht.md`.
+
 ## H5.5 – Admin-Studio (Minimum), Referenz-Deployment & MVP-Abnahme
 
 **Ziel:** Den MVP für Admins und Pilotkunden benutzbar machen, reproduzierbar ausrollen und
@@ -467,12 +492,21 @@ Quickstart-Doku, Abnahmebericht G1, Release `v0.1.0`.
 
 **Akzeptanzkriterien:**
 
-- [ ] Admin kann ohne CLI eine Quelle anbinden, Pipeline veröffentlichen und eine Frage mit
-      Zitaten im Playground stellen (UJ-01 bis UJ-03).
+- [x] Admin kann ohne CLI eine Quelle anbinden, Pipeline veröffentlichen und eine Frage mit
+      Zitaten im Playground stellen (UJ-01 bis UJ-03) – E2E `admin.spec.ts`.
 - [ ] Installation auf frischer VM nach Quickstart in ≤ 1 Arbeitstag lauffähig.
-- [ ] Backup/Restore-Test erfolgreich; Daten und ACLs nach Restore konsistent.
+      **Status:** Quickstart, Compose-Profile, `seed:demo` und `doctor` vorhanden; frisches
+      VM-Installationsprotokoll als Betriebsaufgabe offen.
+- [x] Backup/Restore-Test erfolgreich; Daten und ACLs nach Restore konsistent – `ops:backup`/
+      `ops:restore` + automatisierter Restore-Test in temporäre DB (Kerntabellen/Chunks/ACLs);
+      vollständiger Daten-/ACL-Vergleich auf Referenzinstanz bleibt Teil der Abnahme.
 - [ ] Abnahmebericht G1 liegt vor; alle harten Gates erfüllt oder dokumentiert eskaliert.
+      **Status:** Baseline-Abnahmebericht (`docs/betrieb/07-mvp-abnahmebericht.md`) mit
+      reproduzierbarem G1-Fixture-Report (Judge v1) und offenen Betriebsaufgaben liegt vor;
+      reale Modell-/Referenzhardware-Abnahme und Usability-Test stehen aus.
 - [ ] Release `v0.1.0` ist erstellt und von außen installierbar.
+      **Status:** `CHANGELOG.md` und SBOM-Skript vorbereitet; Tag/Publikation erst nach den
+      offenen Abnahmepunkten.
 
 **Abhängigkeiten/Risiken:** H5.5 bündelt die Ergebnisse aus H5.1–H5.4; UI-Umfang muss streng
 auf die Journeys begrenzt bleiben. Risiko: Letzte Wochen werden durch UI-Politur und
