@@ -101,6 +101,34 @@ Builder, strikte Mandantentrennung und eine fail-closed ACL-Erzwingung im Retrie
 AD/Entra ID ab (H6.2). Risiko: Gruppenexpansion bei großen Verzeichnissen → inkrementelle
 Berechnung und Caching der effektiven Principals; regelmäßige Re-Zertifizierung.
 
+## H3.3 – Kern-User-Journeys & Builder-UX
+
+**Ziel:** Die wichtigsten Abläufe aus Sicht der Nutzer:innen so gestalten, dass sie ohne
+Architekturvorwissen verständlich, sicher und schnell zum Erfolg führen – und als
+Abnahmeszenarien für den MVP testbar sind.
+
+**Umfang:**
+
+- Fünf Kern-Journeys: Quelle anbinden, Pipeline bauen/veröffentlichen, Frage mit Zitat
+  beantworten, Berechtigungsvorfall prüfen, Self-Hosting-Deployment und Upgrade.
+- Je Journey: Persona, Ziel, Vorbedingungen, Schrittfolge, UX-Anforderungen, Fehlerfälle
+  und Erfolgsmetriken.
+- Übergreifende UX-Prinzipien und Informationsarchitektur des Admin Studio.
+
+**Lieferobjekt:** [User Journeys & Builder-UX](../produktarchitektur/04-user-journeys.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Jede Journey beschreibt einen konkreten Ablauf mit sichtbarem Ergebnis.
+- [x] Fehlerfälle und sichere Standardwerte (z. B. Test vor Veröffentlichung, Fail-Closed)
+      sind enthalten.
+- [x] Jede Journey hat messbare Erfolgskriterien für Usability-Tests und Abnahme.
+- [x] Die Journeys widersprechen nicht dem Rollen- und Berechtigungskonzept (H3.2).
+
+**Abhängigkeiten/Risiken:** Die Journeys werden in H5 als UI-/API-Abnahmeszenarien
+implementiert und in Usability-Tests mit 3–5 Personen validiert. Risiko: Zu viele Optionen im
+MVP → Progressive Disclosure und Templates für Einsteiger.
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
