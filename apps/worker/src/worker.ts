@@ -3,6 +3,8 @@ import { API_VERSION, appVersion, createLogger, type Logger, PLATFORM_NAME } fro
 export type WorkerOptions = {
   version?: string;
   heartbeatMs?: number;
+  pollIntervalMs?: number;
+  jobRunner?: () => Promise<boolean>;
   logger?: Logger;
 };
 
@@ -14,16 +16,42 @@ function json(status: number, body: unknown): Response {
 }
 
 /**
- * Worker-Baseline (H5.1): eigener Prozess mit Health-Endpunkt und Heartbeat.
- * Der Consumer für die Postgres-Job-Queue (Sync, Parsing, Embedding, Evaluation)
- * wird in H5.3 implementiert.
+ * Worker-Prozess (H5.3): Health-Endpunkt + Queue-Consumer-Loop.
+ * Der JobRunner wird vom Einstiegspunkt injiziert (Drizzle-Queue + Pipeline-Processor).
  */
 export function createWorker(options: WorkerOptions = {}) {
   const version = options.version ?? appVersion();
   const heartbeatMs = options.heartbeatMs ?? 30_000;
+  const pollIntervalMs = options.pollIntervalMs ?? 500;
   const logger = options.logger ?? createLogger('worker');
-  let timer: ReturnType<typeof setInterval> | null = null;
+  const jobRunner = options.jobRunner;
+  let idleTimer: ReturnType<typeof setInterval> | null = null;
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let polling = false;
   let started = false;
+  let lastPollAt: string | null = null;
+  let lastProcessedAt: string | null = null;
+  let processedJobs = 0;
+
+  async function poll(): Promise<void> {
+    if (polling || jobRunner === undefined) return;
+    polling = true;
+    try {
+      const worked = await jobRunner();
+      lastPollAt = new Date().toISOString();
+      if (worked) {
+        processedJobs += 1;
+        lastProcessedAt = lastPollAt;
+      }
+    } catch (error) {
+      logger.error('Worker poll failed', {
+        error:
+          error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+    } finally {
+      polling = false;
+    }
+  }
 
   return {
     fetch: async (request: Request): Promise<Response> => {
@@ -44,8 +72,8 @@ export function createWorker(options: WorkerOptions = {}) {
         return json(200, {
           status: 'ready',
           service: 'worker',
-          checks: { process: 'ok', queue_consumer: 'skipped' },
-          detail: 'Queue consumer follows in H5.3.',
+          checks: { process: 'ok', queue_consumer: jobRunner === undefined ? 'skipped' : 'ok' },
+          queue: { processedJobs, lastPollAt, lastProcessedAt },
         });
       }
       return json(404, {
@@ -60,29 +88,37 @@ export function createWorker(options: WorkerOptions = {}) {
     start(): void {
       if (started) return;
       started = true;
-      logger.info('Worker baseline started', {
+      logger.info('Worker started', {
         platform: PLATFORM_NAME,
         apiVersion: API_VERSION,
         version,
-        heartbeatMs,
-        queueConsumer: 'planned for H5.3',
+        pollIntervalMs,
+        queueConsumer: jobRunner === undefined ? 'disabled' : 'enabled',
       });
-      timer = setInterval(() => {
-        logger.debug('Worker heartbeat', { heartbeatMs });
+      idleTimer = setInterval(() => {
+        logger.debug('Worker heartbeat', { processedJobs });
       }, heartbeatMs);
+      if (jobRunner !== undefined) {
+        pollTimer = setInterval(() => void poll(), pollIntervalMs);
+        void poll();
+      }
     },
 
     stop(): void {
-      if (timer !== null) {
-        clearInterval(timer);
-        timer = null;
-      }
+      if (idleTimer !== null) clearInterval(idleTimer);
+      if (pollTimer !== null) clearInterval(pollTimer);
+      idleTimer = null;
+      pollTimer = null;
       started = false;
-      logger.info('Worker stopped');
+      logger.info('Worker stopped', { processedJobs });
     },
 
     isStarted(): boolean {
       return started;
+    },
+
+    stats() {
+      return { processedJobs, lastPollAt, lastProcessedAt };
     },
   };
 }
