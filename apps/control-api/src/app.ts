@@ -7,8 +7,11 @@ import {
   CreatePipelineRequestSchema,
   type CreateSourceRequest,
   CreateSourceRequestSchema,
+  CreateWorkspaceMemberRequestSchema,
   DryRunRequestSchema,
   DryRunResponseSchema,
+  EVALUATION_ROUTES,
+  EvaluationReportSchema,
   type HealthResponse,
   HealthResponseSchema,
   PIPELINE_ROUTES,
@@ -33,6 +36,8 @@ import {
   SystemInfoSchema,
   type WorkspaceContract,
   WorkspaceListSchema,
+  WorkspaceMemberListSchema,
+  WorkspaceMemberSchema,
 } from '@map/api';
 import { createM365Connector } from '@map/connector-m365';
 import { createS3Connector } from '@map/connector-s3';
@@ -59,10 +64,12 @@ import {
 import {
   checkDatabase,
   createDrizzleJobQueue,
+  createDrizzleMemberRepository,
   createDrizzlePipelineRepository,
   createDrizzleSourceRepository,
   type JobQueue,
   listWorkspaces as listWorkspaceRecords,
+  type MemberRepository,
   type PipelineRepository,
   type PipelineWithVersions,
   type SourceRecord,
@@ -71,6 +78,7 @@ import {
   type SyncRunStatus,
 } from '@map/db';
 import type { PipelineSpec } from '@map/domain';
+import { citedFixtureTarget, loadDataset, runEvaluation, SUITES } from '@map/eval-harness';
 import {
   classifyPipelineError,
   compilePipelinePlan,
@@ -90,6 +98,7 @@ export type ControlApiOptions = {
   sourceRepository?: SourceRepository;
   jobQueue?: JobQueue;
   pipelineRepository?: PipelineRepository;
+  memberRepository?: MemberRepository;
   resolveSecret?: (ref: string) => Promise<string>;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -133,7 +142,7 @@ export function baselineCapabilities(): Capability[] {
     {
       id: 'admin-studio',
       label: 'Admin-Studio & MVP-Abnahme',
-      status: 'in_progress',
+      status: 'available',
       milestone: 'H5.5',
     },
   ];
@@ -284,6 +293,8 @@ export function createControlApp(options: ControlApiOptions = {}) {
   const jobQueue = options.jobQueue ?? createDrizzleJobQueue(options.databaseUrl);
   const pipelineRepository =
     options.pipelineRepository ?? createDrizzlePipelineRepository(options.databaseUrl);
+  const memberRepository =
+    options.memberRepository ?? createDrizzleMemberRepository(options.databaseUrl);
   const pipelineNodes = defaultPipelineNodeRegistry();
   const resolveSecret = options.resolveSecret ?? resolveEnvSecret;
 
@@ -1078,6 +1089,157 @@ export function createControlApp(options: ControlApiOptions = {}) {
       ),
     };
     return c.json(DryRunResponseSchema.parse(response));
+  });
+
+  // ---- H5.5: Benutzer-/Rollen-Basisverwaltung & Evaluationsreport -------------------------
+
+  app.get(CONNECTOR_ROUTES.members(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const items = (await memberRepository.list(workspaceId)).map((member) => ({
+        id: member.id,
+        principal: member.principal,
+        role: member.role,
+        createdAt: member.createdAt,
+      }));
+      return c.json(WorkspaceMemberListSchema.parse({ items }));
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw dependencyUnavailable('Workspace members are temporarily unavailable.');
+    }
+  });
+
+  app.post(CONNECTOR_ROUTES.members(':ws'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const parsed = CreateWorkspaceMemberRequestSchema.safeParse(await parseJsonBody(c));
+    if (!parsed.success) {
+      throw validationError(
+        'Workspace member request validation failed',
+        parsed.error.issues.map((issue) => ({
+          field: issue.path.join('.') || '(root)',
+          message: issue.message,
+        })),
+      );
+    }
+    try {
+      if (!(await sourceRepository.workspaceExists(workspaceId))) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace not found',
+        });
+      }
+      const member = await memberRepository.create({
+        tenantId: workspaceId,
+        principal: parsed.data.principal,
+        role: parsed.data.role,
+      });
+      return c.json(
+        WorkspaceMemberSchema.parse({
+          id: member.id,
+          principal: member.principal,
+          role: member.role,
+          createdAt: member.createdAt,
+        }),
+        201,
+      );
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes('duplicate key') || message.includes('23505')) {
+        throw new AppError({
+          status: 409,
+          code: 'member_conflict',
+          title: 'Conflict',
+          detail: 'A member with this principal already exists in the workspace.',
+        });
+      }
+      throw dependencyUnavailable('Workspace member could not be persisted.');
+    }
+  });
+
+  app.delete(CONNECTOR_ROUTES.member(':ws', ':memberId'), async (c) => {
+    const workspaceId = c.req.param('ws') ?? '';
+    const memberId = c.req.param('memberId') ?? '';
+    try {
+      const deleted = await memberRepository.delete(workspaceId, memberId);
+      if (!deleted) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Workspace member not found',
+        });
+      }
+      return c.body(null, 204);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw dependencyUnavailable('Workspace member could not be deleted.');
+    }
+  });
+
+  app.get(EVALUATION_ROUTES.g1, async (c) => {
+    try {
+      const suite = SUITES['g1-baseline'];
+      if (suite === undefined) throw new Error('G1 suite is not configured');
+      const dataset = await loadDataset(suite.datasetPath);
+      const run = await runEvaluation({
+        suite: suite.id,
+        dataset,
+        target: citedFixtureTarget,
+        gateConfig: suite.gate,
+      });
+      return c.json(
+        EvaluationReportSchema.parse({
+          suite: run.suite,
+          target: run.target,
+          datasetVersion: run.datasetVersion,
+          generatedAt: run.finishedAt,
+          judge: {
+            name: 'deterministic-token-overlap-v1',
+            description:
+              'Deterministischer Token-Overlap-Judge (kein LLM); menschliche/LLM-Kalibrierung in H5.5-Abnahme offen.',
+          },
+          gate: run.gate,
+          metrics: run.metrics,
+          modelCandidates: [
+            {
+              role: 'embedding',
+              active: 'mock-embed',
+              candidates: ['bge-m3', 'multilingual-e5-large'],
+              status: 'Mock aktiv; reale Modelle im local-ai-Profil (H5.5-Abnahme offen)',
+            },
+            {
+              role: 'rerank',
+              active: 'mock-rerank',
+              candidates: ['bge-reranker-v2-m3'],
+              status: 'Mock via LiteLLM aktiv; realer Cross-Encoder im local-ai-Profil',
+            },
+            {
+              role: 'chat',
+              active: 'mock-chat',
+              candidates: ['Qwen2.5-7B-Instruct (vLLM)', 'EU-gehostete Route'],
+              status: 'Mock aktiv; lokale/EU-Route per Policy konfigurierbar',
+            },
+          ],
+        }),
+      );
+    } catch (error) {
+      logger.error('Failed to compute G1 evaluation report', {
+        traceId: c.get('traceId'),
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw dependencyUnavailable('Evaluation report is temporarily unavailable.');
+    }
   });
 
   app.notFound((c) => {

@@ -1,11 +1,24 @@
 import {
+  AddPipelineVersionRequestSchema,
   CONNECTOR_ROUTES,
   type ConnectorList,
   ConnectorListSchema,
+  CreatePipelineRequestSchema,
+  CreateSourceRequestSchema,
+  CreateWorkspaceMemberRequestSchema,
+  DryRunRequestSchema,
+  DryRunResponseSchema,
+  EVALUATION_ROUTES,
+  EvaluationReportSchema,
   type FeedbackAccepted,
   FeedbackAcceptedSchema,
   type FeedbackRequest,
   FeedbackRequestSchema,
+  PIPELINE_ROUTES,
+  PipelineListSchema,
+  PipelineRunListSchema,
+  PipelineSchema,
+  PipelineValidationResponseSchema,
   ProblemDetailsSchema,
   QUERY_ROUTES,
   type QueryHealth,
@@ -14,11 +27,20 @@ import {
   QueryRequestSchema,
   type QueryResponse,
   QueryResponseSchema,
+  type SourceContract,
+  SourceListSchema,
+  SourceSchema,
+  SourceTestResponseSchema,
+  StartSyncRequestSchema,
   SYSTEM_ROUTES,
+  SyncRunListSchema,
+  SyncRunSchema,
   type SystemInfo,
   SystemInfoSchema,
   type WorkspaceList,
   WorkspaceListSchema,
+  WorkspaceMemberListSchema,
+  WorkspaceMemberSchema,
 } from '@map/api';
 import type { ZodType } from 'zod';
 
@@ -130,6 +152,171 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
     listConnectors(): Promise<ConnectorList> {
       return request(fetchImpl, url(CONNECTOR_ROUTES.connectors), ConnectorListSchema, {
+        method: 'GET',
+        headers: defaultHeaders,
+      });
+    },
+
+    listSources(workspaceId: string) {
+      return request(fetchImpl, url(CONNECTOR_ROUTES.sources(workspaceId)), SourceListSchema, {
+        method: 'GET',
+        headers: defaultHeaders,
+      });
+    },
+
+    createSource(workspaceId: string, input: unknown): Promise<SourceContract> {
+      const payload = CreateSourceRequestSchema.parse(input);
+      return request(fetchImpl, url(CONNECTOR_ROUTES.sources(workspaceId)), SourceSchema, {
+        method: 'POST',
+        headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    },
+
+    testSource(workspaceId: string, sourceId: string) {
+      return request(
+        fetchImpl,
+        url(CONNECTOR_ROUTES.sourceTest(workspaceId, sourceId)),
+        SourceTestResponseSchema,
+        { method: 'POST', headers: defaultHeaders },
+      );
+    },
+
+    startSync(workspaceId: string, sourceId: string, input: unknown = {}) {
+      const payload = StartSyncRequestSchema.parse(input);
+      return request(
+        fetchImpl,
+        url(CONNECTOR_ROUTES.sourceSync(workspaceId, sourceId)),
+        SyncRunSchema,
+        {
+          method: 'POST',
+          headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
+
+    listSyncRuns(workspaceId: string, sourceId: string) {
+      return request(
+        fetchImpl,
+        url(CONNECTOR_ROUTES.sourceSyncRuns(workspaceId, sourceId)),
+        SyncRunListSchema,
+        { method: 'GET', headers: defaultHeaders },
+      );
+    },
+
+    async deleteSource(workspaceId: string, sourceId: string): Promise<void> {
+      const response = await fetchImpl(url(CONNECTOR_ROUTES.source(workspaceId, sourceId)), {
+        method: 'DELETE',
+        headers: defaultHeaders,
+      });
+      if (!response.ok) {
+        throw new ApiClientError(`Request failed with status ${response.status}`, {
+          status: response.status,
+          problem: await readJson(response),
+        });
+      }
+    },
+
+    listPipelines(workspaceId: string) {
+      return request(fetchImpl, url(PIPELINE_ROUTES.pipelines(workspaceId)), PipelineListSchema, {
+        method: 'GET',
+        headers: defaultHeaders,
+      });
+    },
+
+    createPipeline(workspaceId: string, name: string) {
+      const payload = CreatePipelineRequestSchema.parse({ name });
+      return request(fetchImpl, url(PIPELINE_ROUTES.pipelines(workspaceId)), PipelineSchema, {
+        method: 'POST',
+        headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    },
+
+    addPipelineVersion(workspaceId: string, pipelineId: string, spec: Record<string, unknown>) {
+      const payload = AddPipelineVersionRequestSchema.parse({ spec });
+      return request(
+        fetchImpl,
+        url(PIPELINE_ROUTES.versions(workspaceId, pipelineId)),
+        PipelineSchema,
+        {
+          method: 'POST',
+          headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
+
+    validatePipelineVersion(workspaceId: string, pipelineId: string, version: number) {
+      return request(
+        fetchImpl,
+        url(PIPELINE_ROUTES.validate(workspaceId, pipelineId, version)),
+        PipelineValidationResponseSchema,
+        { method: 'POST', headers: defaultHeaders },
+      );
+    },
+
+    publishPipelineVersion(workspaceId: string, pipelineId: string, version: number) {
+      return request(
+        fetchImpl,
+        url(PIPELINE_ROUTES.publish(workspaceId, pipelineId, version)),
+        PipelineSchema,
+        { method: 'POST', headers: defaultHeaders },
+      );
+    },
+
+    listPipelineRuns(workspaceId: string, pipelineId: string) {
+      return request(
+        fetchImpl,
+        url(PIPELINE_ROUTES.runs(workspaceId, pipelineId)),
+        PipelineRunListSchema,
+        { method: 'GET', headers: defaultHeaders },
+      );
+    },
+
+    dryRun(workspaceId: string, input: unknown) {
+      const payload = DryRunRequestSchema.parse(input);
+      return request(fetchImpl, url(PIPELINE_ROUTES.dryRun(workspaceId)), DryRunResponseSchema, {
+        method: 'POST',
+        headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    },
+
+    listMembers(workspaceId: string) {
+      return request(
+        fetchImpl,
+        url(CONNECTOR_ROUTES.members(workspaceId)),
+        WorkspaceMemberListSchema,
+        { method: 'GET', headers: defaultHeaders },
+      );
+    },
+
+    createMember(workspaceId: string, input: unknown) {
+      const payload = CreateWorkspaceMemberRequestSchema.parse(input);
+      return request(fetchImpl, url(CONNECTOR_ROUTES.members(workspaceId)), WorkspaceMemberSchema, {
+        method: 'POST',
+        headers: { ...defaultHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    },
+
+    async deleteMember(workspaceId: string, memberId: string): Promise<void> {
+      const response = await fetchImpl(url(CONNECTOR_ROUTES.member(workspaceId, memberId)), {
+        method: 'DELETE',
+        headers: defaultHeaders,
+      });
+      if (!response.ok) {
+        throw new ApiClientError(`Request failed with status ${response.status}`, {
+          status: response.status,
+          problem: await readJson(response),
+        });
+      }
+    },
+
+    getG1EvaluationReport() {
+      return request(fetchImpl, url(EVALUATION_ROUTES.g1), EvaluationReportSchema, {
         method: 'GET',
         headers: defaultHeaders,
       });

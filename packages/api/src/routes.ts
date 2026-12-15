@@ -21,6 +21,9 @@ export const CONNECTOR_ROUTES = {
     `${API_PREFIX}/workspaces/${workspaceId}/sources/${sourceId}/sync-runs`,
   syncRun: (workspaceId: string, syncRunId: string) =>
     `${API_PREFIX}/workspaces/${workspaceId}/sync-runs/${syncRunId}`,
+  members: (workspaceId: string) => `${API_PREFIX}/workspaces/${workspaceId}/members`,
+  member: (workspaceId: string, memberId: string) =>
+    `${API_PREFIX}/workspaces/${workspaceId}/members/${memberId}`,
 } as const;
 
 export const PIPELINE_ROUTES = {
@@ -46,4 +49,8 @@ export const QUERY_ROUTES = {
   queryHealth: `${API_PREFIX}/query/health`,
   query: `${API_PREFIX}/query`,
   feedback: (queryId: string) => `${API_PREFIX}/query/${encodeURIComponent(queryId)}/feedback`,
+} as const;
+
+export const EVALUATION_ROUTES = {
+  g1: `${API_PREFIX}/evaluations/g1`,
 } as const;
