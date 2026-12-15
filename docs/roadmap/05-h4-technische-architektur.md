@@ -217,6 +217,48 @@ denen Studio, CLI, SDKs und Partnerintegrationen aufbauen können.
 erfolgen additiv mit Migrationspfad. Offene Punkte: physische Mandantenpartitionierung und
 Aufbewahrung großer Audit-/Query-Log-Bestände (H6.3/H7.2).
 
+## H4.7 – Self-Hosting, Sicherheit, Observability & Evaluation
+
+**Ziel:** Die Architektur so vervollständigen, dass die Plattform souverän betrieben, gegen
+Bedrohungen abgesichert, messbar überwacht und kontinuierlich evaluiert werden kann.
+
+**Umfang:**
+
+- Self-Hosting-Topologien (Compose, Kubernetes/Helm, Air-Gapped), Referenzhardware,
+  Netzwerk-/Portlayout, Backups, Restore, Upgrades und DR.
+- Bedrohungsmodell, Sicherheitskontrollen, Secure SDLC/Supply Chain, DSGVO-/AI-Act-Einordnung
+  und Shared-Responsibility-Modell.
+- OpenTelemetry-Telemetrie, SLOs, Alarme, Dashboards, FinOps und Evaluationsintegration.
+- Exit-Kriterien H4 und Übergang zu H5/H7.
+
+**Lieferobjekte:** [Self-Hosting & Betrieb](../technische-architektur/07-self-hosting-und-betrieb.md),
+[Sicherheit & DSGVO](../technische-architektur/08-sicherheit-und-dsgvo.md),
+[Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md).
+
+**Akzeptanzkriterien:**
+
+- [x] Ein Betrieb ohne US-Cloud ist mit dokumentierten Referenztopologien möglich.
+- [x] Bedrohungen und Gegenmaßnahmen sind systematisch beschrieben; DSGVO-Rollen und
+      AVV-/TOMs-Bausteine sind benannt.
+- [x] Backups, Restore, Upgrades und Air-Gapped-Prozesse sind beschrieben.
+- [x] Telemetrie, SLOs und Evaluationsläufe sind verzahnt; Telemetrie ist datenschutzfreundlich.
+- [x] Offene Punkte für H5/H7 sind klar markiert.
+
+**Abhängigkeiten/Risiken:** Konkrete Pen-Tests, Zertifizierungen und rechtlichen Prüfungen
+erfolgen in H7.3/H7.4. Risiko: Referenzhardware und SLOs müssen in H5.5/H7.2 mit Lasttests
+kalibriert werden.
+
+## Exit-Kriterien H4
+
+| Kriterium | Nachweis | Status |
+| --- | --- | --- |
+| Systemkontext, Container, Vertrauenszonen | `docs/technische-architektur/01-systemuebersicht.md` | [x] |
+| 15 ADRs mit Alternativen und Konsequenzen | `docs/technische-architektur/10-architekturentscheidungen.md` | [x] |
+| Konnektoren, Pipeline-Engine, Index/Retrieval, Gateway | H4.2–H4.5-Dokumente | [x] |
+| Datenmodell, APIs und Events | `docs/technische-architektur/06-datenmodell-und-apis.md` | [x] |
+| Self-Hosting, Sicherheit/DSGVO, Observability/Evaluation | H4.7-Dokumente | [x] |
+| Architektur-Gate G0 vorbereitet | Offene Punkte markiert; bereit für H5-Start | [x] |
+
 ## Verwandte Dokumente
 
 - [High-Level-Roadmap](./01-high-level-roadmap.md)
@@ -228,4 +270,10 @@ Aufbewahrung großer Audit-/Query-Log-Bestände (H6.3/H7.2).
 - [Pipeline-Engine](../technische-architektur/03-pipeline-engine.md)
 - [Indexierung & Retrieval](../technische-architektur/04-indexierung-und-retrieval.md)
 - [KI-Gateway & Governance](../technische-architektur/05-ki-gateway-und-governance.md)
+- [Datenmodell & APIs](../technische-architektur/06-datenmodell-und-apis.md)
+- [Self-Hosting & Betrieb](../technische-architektur/07-self-hosting-und-betrieb.md)
+- [Sicherheit & DSGVO](../technische-architektur/08-sicherheit-und-dsgvo.md)
+- [Observability & Evaluation](../technische-architektur/09-observability-und-evaluation.md)
 - [Architekturentscheidungen](../technische-architektur/10-architekturentscheidungen.md)
+- [H5 – MVP – Sovereign Core](./06-h5-mvp-core-plattform.md)
+- [H7 – Self-Hosting, Betrieb & Compliance](./08-h7-betrieb-und-compliance.md)
