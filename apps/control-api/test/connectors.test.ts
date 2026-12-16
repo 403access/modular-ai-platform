@@ -245,20 +245,47 @@ async function createFakeSource(
 }
 
 describe('connector catalog and source/sync API', () => {
-  test('default catalog exposes SMB, Web, S3 and M365 with capabilities', async () => {
+  test('default catalog exposes community connectors and enterprise edition adds DocuWare/Exchange', async () => {
     const app = createControlApp();
     const response = await app.request('/api/v1/connectors');
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
-      items: Array<{ connectorType: string; capabilities: { acl: boolean; delta: boolean } }>;
+      items: Array<{
+        connectorType: string;
+        edition: string;
+        maturity: string;
+        capabilities: { acl: boolean; delta: boolean };
+      }>;
     };
     expect(body.items.map((item) => item.connectorType).sort()).toEqual([
       'm365',
+      'nfs',
       's3',
       'smb',
       'web',
+      'webdav',
     ]);
     expect(body.items.every((item) => item.capabilities.acl && item.capabilities.delta)).toBe(true);
+    expect(body.items.every((item) => item.edition === 'community')).toBe(true);
+
+    const enterpriseApp = createControlApp({ edition: 'enterprise' });
+    const enterpriseResponse = await enterpriseApp.request('/api/v1/connectors');
+    const enterpriseBody = (await enterpriseResponse.json()) as typeof body;
+    expect(enterpriseBody.items.map((item) => item.connectorType).sort()).toEqual([
+      'docuware',
+      'exchange',
+      'm365',
+      'nfs',
+      's3',
+      'smb',
+      'web',
+      'webdav',
+    ]);
+    expect(
+      enterpriseBody.items
+        .filter((item) => item.connectorType === 'docuware' || item.connectorType === 'exchange')
+        .every((item) => item.edition === 'enterprise' && item.maturity === 'beta'),
+    ).toBe(true);
   });
 
   test('creates, lists, tests and deletes a source via Drizzle repository contract', async () => {

@@ -617,6 +617,30 @@ const CONNECTOR_DETAILS: Record<
     protocol: 'Microsoft Graph · Sites.Read.All · Files.Read.All',
     icon: Cloud,
   },
+  webdav: {
+    description:
+      'Read-only WebDAV mit rekursivem PROPFIND, ETag-/mtime-Delta, Include-/Exclude-Globs, ACL-Headern sofern verfügbar und fail-closed partial ohne ACL-Information.',
+    protocol: 'WebDAV · PROPFIND/GET/HEAD · Basic Auth',
+    icon: Globe,
+  },
+  nfs: {
+    description:
+      'Mount-basierter NFS-Lesezugriff mit mtime-/Größen-Delta, Pfadfiltern, Größenlimits und POSIX-/NFSv4-ACL-Mapping über konfigurierte Principal-Zuordnung (sonst partial).',
+    protocol: 'NFS-Mount · POSIX ACLs · getfacl',
+    icon: Server,
+  },
+  docuware: {
+    description:
+      'Enterprise-Konnektor für DocuWare: Kabinetts-Discovery, paginierter Dokumentabruf, Indexfelder als Metadaten, Delta/Löschung und ACL-Mapping (unauflösbare Rechte partial).',
+    protocol: 'DocuWare REST · OAuth-/Token-Login · Indexfelder',
+    icon: Database,
+  },
+  exchange: {
+    description:
+      'Enterprise-Konnektor für Exchange Online: Graph-Mail-Delta pro Postfach, Sensitivitäts-Blocklist, Postfach-ACL-Mapping und Attachment-Hinweis (Anhänge V1 nicht extrahiert).',
+    protocol: 'Microsoft Graph Mail · Delta · Shared Mailboxes',
+    icon: Cloud,
+  },
 };
 
 function ConnectorsSection() {
@@ -631,8 +655,8 @@ function ConnectorsSection() {
             Baseline-Konnektoren
           </CardTitle>
           <CardDescription>
-            Registrierte Connector-Typen aus der Control API. Quellen und Sync-Läufe werden in H5.2
-            über die API verwaltet; der Quellen-Assistent im Studio folgt in H5.5.
+            Registrierte Connector-Typen aus der Control API inklusive Edition, Reifegrad und
+            Fähigkeiten; Quellen werden im Quellen-Assistenten verwaltet.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -675,7 +699,15 @@ function ConnectorsSection() {
                           </p>
                         </div>
                       </div>
-                      <Badge variant="success">verfügbar</Badge>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Badge
+                          variant={connector.edition === 'enterprise' ? 'default' : 'secondary'}
+                        >
+                          {connector.edition}
+                        </Badge>
+                        <Badge variant="secondary">{connector.maturity}</Badge>
+                        <Badge variant="success">verfügbar</Badge>
+                      </div>
                     </div>
                     <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                       {details?.description ?? 'Registrierter Baseline-Konnektor.'}

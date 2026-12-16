@@ -7,9 +7,15 @@ export const ConnectorCapabilitiesSchema = z.object({
 });
 export type ConnectorCapabilitiesContract = z.infer<typeof ConnectorCapabilitiesSchema>;
 
+export const ConnectorEditionSchema = z.enum(['community', 'enterprise']);
+export const ConnectorMaturitySchema = z.enum(['experimental', 'beta', 'stable']);
+
 export const ConnectorInfoSchema = z.object({
   connectorType: z.string().min(1),
   displayName: z.string().min(1),
+  edition: ConnectorEditionSchema.default('community'),
+  maturity: ConnectorMaturitySchema.default('stable'),
+  documentationUrl: z.string().url().nullable().default(null),
   capabilities: ConnectorCapabilitiesSchema,
 });
 export type ConnectorInfo = z.infer<typeof ConnectorInfoSchema>;

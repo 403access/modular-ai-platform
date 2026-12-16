@@ -39,7 +39,10 @@ import {
   WorkspaceMemberListSchema,
   WorkspaceMemberSchema,
 } from '@map/api';
+import { createDocuWareConnector } from '@map/connector-docuware';
+import { createExchangeConnector } from '@map/connector-exchange';
 import { createM365Connector } from '@map/connector-m365';
+import { createNfsConnector } from '@map/connector-nfs';
 import { createS3Connector } from '@map/connector-s3';
 import {
   type Connector,
@@ -49,6 +52,7 @@ import {
 } from '@map/connector-sdk';
 import { createSmbConnector } from '@map/connector-smb';
 import { createWebConnector } from '@map/connector-web';
+import { createWebDavConnector } from '@map/connector-webdav';
 import {
   API_VERSION,
   AppError,
@@ -56,6 +60,7 @@ import {
   createLogger,
   DEFAULT_EDITION,
   dependencyUnavailable,
+  envString,
   newTraceId,
   PLATFORM_NAME,
   type ProblemDetails,
@@ -101,6 +106,7 @@ export type ControlApiOptions = {
   memberRepository?: MemberRepository;
   resolveSecret?: (ref: string) => Promise<string>;
   sleep?: (ms: number) => Promise<void>;
+  edition?: 'community' | 'enterprise';
 };
 
 type AppEnv = {
@@ -145,16 +151,33 @@ export function baselineCapabilities(): Capability[] {
       status: 'available',
       milestone: 'H5.5',
     },
+    {
+      id: 'enterprise-connectors',
+      label: 'Enterprise-Konnektoren (DocuWare, WebDAV, NFS, Exchange)',
+      status: 'available',
+      milestone: 'H6.1',
+    },
   ];
 }
 
-/** Registriert die vier Baseline-Konnektoren (SMB, Web, S3, M365 read-only). */
-export function createDefaultConnectorRegistry(): ConnectorRegistry {
+/**
+ * Registriert Community-Konnektoren (SMB, Web, S3, M365, WebDAV, NFS) und im
+ * Enterprise-Modus zusätzlich die separierten Enterprise-Module DocuWare/Exchange.
+ */
+export function createDefaultConnectorRegistry(
+  edition: 'community' | 'enterprise' = 'community',
+): ConnectorRegistry {
   const registry = new ConnectorRegistry();
   registry.register(createSmbConnector());
   registry.register(createWebConnector());
   registry.register(createS3Connector());
   registry.register(createM365Connector());
+  registry.register(createWebDavConnector());
+  registry.register(createNfsConnector());
+  if (edition === 'enterprise') {
+    registry.register(createDocuWareConnector());
+    registry.register(createExchangeConnector());
+  }
   return registry;
 }
 
@@ -185,6 +208,9 @@ function toConnectorInfo(connector: Connector): ConnectorInfo {
   return {
     connectorType: connector.connectorType,
     displayName: connector.displayName,
+    edition: connector.edition ?? 'community',
+    maturity: connector.maturity ?? 'stable',
+    documentationUrl: connector.documentationUrl ?? null,
     capabilities: connector.capabilities,
   };
 }
@@ -287,7 +313,10 @@ export function createControlApp(options: ControlApiOptions = {}) {
     (() => checkDatabase(options.databaseUrl, { timeoutSeconds: 2 }).catch(() => false));
   const listWorkspaces =
     options.listWorkspaces ?? (() => listWorkspaceRecords(options.databaseUrl));
-  const connectorRegistry = options.connectorRegistry ?? createDefaultConnectorRegistry();
+  const edition =
+    options.edition ??
+    (envString('MAP_EDITION', 'community') === 'enterprise' ? 'enterprise' : 'community');
+  const connectorRegistry = options.connectorRegistry ?? createDefaultConnectorRegistry(edition);
   const sourceRepository =
     options.sourceRepository ?? createDrizzleSourceRepository(options.databaseUrl);
   const jobQueue = options.jobQueue ?? createDrizzleJobQueue(options.databaseUrl);
@@ -328,7 +357,7 @@ export function createControlApp(options: ControlApiOptions = {}) {
     const body: SystemInfo = {
       name: PLATFORM_NAME,
       version,
-      edition: DEFAULT_EDITION,
+      edition: options.edition ?? DEFAULT_EDITION,
       apiVersion: API_VERSION,
       environment,
       docsUrl,

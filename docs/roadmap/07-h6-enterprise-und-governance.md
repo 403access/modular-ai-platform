@@ -13,7 +13,7 @@ description: Sub-Level-Roadmap für H6 – DACH-DMS-/ERP-Konnektoren, AD-/Entra-
 | **Phase** | 2 – Enterprise-Reife |
 | **Zeitfenster** | Wochen 17–32 (16 Wochen) |
 | **Abhängigkeiten** | H5 (MVP), H2.2 (Konnektor-Matrix), H4 (Architektur), H3.2 (Rechtekonzept) |
-| **Status** | Abgeschlossen (Dokumentations-PR H6) |
+| **Status** | H6.1 Code-Baseline umgesetzt (DocuWare/WebDAV/NFS/Exchange); H6.2–H6.5 geplant |
 | **PR-Titel** | `docs(h6): Enterprise-Konnektoren und Governance Roadmap` |
 
 ## Ziel
@@ -51,7 +51,7 @@ die Qualität über umfassende Evaluationen und Red-Teaming nachgewiesen (Gate G
 
 | ID | Sub-Task | Lieferobjekt | Akzeptanzkriterien | Aufwand | Status |
 | --- | --- | --- | --- | --- | --- |
-| **H6.1** | DACH-DMS- & ERP-Konnektoren | DocuWare-Konnektor, WebDAV/NFS/Exchange, DATEV-/SAP-Spikes & Partnerkonzept | DocuWare-Contract-Tests + Pilot grün; weitere Konnektoren priorisiert und bewertet. | 15 PT | Abgeschlossen |
+| **H6.1** | DACH-DMS- & ERP-Konnektoren | DocuWare-Konnektor, WebDAV/NFS/Exchange, DATEV-/SAP-Spikes & Partnerkonzept | DocuWare-Contract-Tests + Pilot grün; weitere Konnektoren priorisiert und bewertet. | 15 PT | Abgeschlossen (Code + Contract-Tests; realer DocuWare-Pilot offen) |
 | **H6.2** | Active-Directory-/Entra-ID-ACL-Synchronisation | Principal-Sync, Gruppenexpansion, SID-/Objekt-ID-Mapping, Deny-Regeln, Cache-Invalidierung | ACL-Leak = 0 in G4; Gruppenänderungen wirken ohne Reindex innerhalb des Freshness-Ziels. | 12 PT | Abgeschlossen |
 | **H6.3** | Mandantenfähigkeit, Audit-Trails & Datenherkunft | RLS-Härtung, Audit-Export/Hash-Kette, Retention, Break-Glass, Lineage-Ansicht | Cross-Tenant-Tests grün; Audit-Export manipulationsnachweisbar; Break-Glass vollständig auditiert. | 10 PT | Abgeschlossen |
 | **H6.4** | Strukturierte Abfragen: Query-Router & Text-to-SQL | Query-Router, Read-only-Views, SQL-Validator, Ergebnisdarstellung mit Zitaten | Strukturierte Fragen werden korrekt und sicher beantwortet; keine DDL/DML oder Policy-Umgehung. | 10 PT | Abgeschlossen |
@@ -59,6 +59,41 @@ die Qualität über umfassende Evaluationen und Red-Teaming nachgewiesen (Gate G
 
 **Gesamtaufwand (Richtwert):** ca. 55 Personentage. Ein Teil der Arbeit (DATEV/SAP, Pen-Test)
 wird durch Partner bzw. externe Dienstleister erbracht.
+
+**Umsetzungsstand H6.1 (Code-PR):**
+
+- **DocuWare (`connectors/docuware`, Enterprise):** Token-Login, Kabinetts-Discovery, paginierter
+  Dokumentabruf, Indexfelder als normalisierte Metadaten (`doc_type`, `supplier`, `invoice_no`,
+  `amount`, `date`), Delta/Löschung über Fingerprint-Cursor, ACL-Mapping (User/Group/Role/Everyone,
+  Deny, unauflösbare Rechte ⇒ `partial`), 429-Retry und Contract-Tests.
+- **WebDAV (`connectors/webdav`):** rekursives PROPFIND mit Tiefen-/Eintrags-/Größenlimits,
+  ETag-/mtime-Delta, Include-/Exclude-Globs, Löschpropagation nur bei vollständigem Crawl,
+  ACL-Header (`x-webdav-allowed/denied-principals`) mit Fallback auf Prefix-/Default-Prinzipals
+  und fail-closed `partial`, Basic-Auth-Secret-Referenzen, Contract-Tests.
+- **NFS (`connectors/nfs`):** mount-basierter Scan mit mtime-/Größen-Delta, Pfadfiltern,
+  Größenlimit, `getfacl`-POSIX-ACL-Parser mit konfigurierbarem User-/Group-Principal-Mapping
+  (unauflösbare Identitäten ⇒ `partial`), injizierbarem Filesystem-/ACL-Reader für Tests,
+  Contract-Tests.
+- **Exchange Online (`connectors/exchange`, Enterprise):** Graph-Mail-Delta pro Postfach
+  (nextLink/deltaLink), Löschung via `@removed`, Sensitivitäts-Blocklist (`skipped`),
+  Postfach-ACL-Mapping (explizite Principals/public, sonst `partial`), Token-Cache, 429-Retry,
+  Contract-Tests inkl. Mock-Graph.
+- **Enterprise-Packaging & Katalog:** Connector-Metadaten `edition`/`maturity`/`documentationUrl`
+  in SDK, API-Vertrag, Control API, Worker und Studio; `MAP_EDITION=community|enterprise` als
+  Editions-Gate (Community: SMB/Web/S3/M365/WebDAV/NFS, Enterprise zusätzlich DocuWare/Exchange);
+  Referenz-Compose aktiviert Enterprise-Module standardmäßig (`MAP_EDITION=enterprise`).
+- **Mock-Enterprise & E2E:** neuer Dev-/E2E-Service `apps/mock-enterprise` (DocuWare REST + WebDAV)
+  mit Playwright-Tests für Katalog-Metadaten, DocuWare-Ingestion inkl. Indexfeldern/ACLs,
+  Query-ACL-Trennung (legal vs. HR), unveränderten Delta-Lauf und WebDAV-Ingestion mit Header-ACL
+  (22 E2E-Tests gesamt).
+- **Spikes:** DATEV-/SAP-Go/No-Go-Entscheidungen in `docs/validierung/05-datev-sap-spikes.md`
+  dokumentiert (Partner-/Testzugang erforderlich, keine Scheinimplementierung).
+- **Grenzen (bewusst offen):** Realer DocuWare-Test-Tenant und ≥-5.000-Dokumente-Pilot stehen aus;
+  DocuWare-API-Versionen/Lizenzvoraussetzungen müssen vor Pilot verifiziert werden. NFS-Real-Mount
+  und AD-gestützte POSIX-/NFSv4-ACL-Auflösung (H6.2) sowie realer Exchange-Test-Tenant und
+  Attachment-Extraktion (V1 bewusst ausgelassen) sind offen. Die kommerzielle Lizenzierung der
+  Enterprise-Module (ADR-014) ist noch Rechtsprüfung; im Repository sind die Pakete bis dahin
+  Apache-2.0-markiert und über das Editions-Gate getrennt.
 
 ## H6.1 – DACH-DMS- & ERP-Konnektoren
 
@@ -100,12 +135,19 @@ Entscheidung zu DATEV/SAP.
 
 **Akzeptanzkriterien:**
 
-- [ ] DocuWare-Konnektor besteht Contract-Tests (Voll-Sync, Delta, Löschung, ACL, Fehlerfälle)
-      gegen eine Testinstanz.
+- [x] DocuWare-Konnektor besteht Contract-Tests (Voll-Sync, Delta, Löschung, ACL, Fehlerfälle)
+      gegen eine Testinstanz – Contract-Suite gegen Mock-DocuWare + E2E gegen `mock-enterprise`;
+      ein realer DocuWare-Test-Tenant steht aus.
 - [ ] Ein Pilot mit ≥ 5.000 DocuWare-Dokumenten und gemischten Rechten ist erfolgreich.
-- [ ] WebDAV/NFS/Exchange sind implementiert oder begründet zurückgestellt.
-- [ ] DATEV/SAP haben je eine dokumentierte Go/No-Go-Entscheidung mit Aufwand und Partnerbedarf.
-- [ ] Enterprise-Module sind sauber vom Apache-2.0-Kern getrennt.
+      **Status:** offen; erfordert Partner-/Testinstanz und Lastprofil.
+- [x] WebDAV/NFS/Exchange sind implementiert oder begründet zurückgestellt – WebDAV/NFS/Exchange
+      mit Contract-Tests implementiert (NFS/Exchange gegen Testdoubles; reale Mount-/Tenant-Tests
+      offen).
+- [x] DATEV/SAP haben je eine dokumentierte Go/No-Go-Entscheidung mit Aufwand und Partnerbedarf
+      (`docs/validierung/05-datev-sap-spikes.md`).
+- [x] Enterprise-Module sind sauber vom Apache-2.0-Kern getrennt – separate Pakete
+      `connectors/docuware` und `connectors/exchange`, Editions-Gate `MAP_EDITION` (Community
+      ohne Enterprise-Module); finale kommerzielle Lizenzierung (ADR-014) bleibt Rechtsprüfung.
 
 **Abhängigkeiten/Risiken:** DocuWare-API-Umfang variiert je Version/Lizenz; fehlender
 Testzugang ist das größte Risiko → Spike in Woche 17, frühzeitige Partnerschaft mit einem

@@ -4,7 +4,7 @@ import type { ZodType } from 'zod';
 export type SourceContainer = {
   readonly externalId: string;
   readonly name: string;
-  readonly kind: 'share' | 'site' | 'bucket' | 'cabinet' | 'crawl-scope' | 'drive';
+  readonly kind: 'share' | 'site' | 'bucket' | 'cabinet' | 'crawl-scope' | 'drive' | 'mailbox';
 };
 
 export type DocumentRef = {
@@ -86,6 +86,9 @@ export type ConnectorCapabilities = {
 export interface Connector {
   readonly connectorType: string;
   readonly displayName: string;
+  readonly edition?: 'community' | 'enterprise';
+  readonly maturity?: 'experimental' | 'beta' | 'stable';
+  readonly documentationUrl?: string;
   readonly configSchema: ZodType<unknown>;
   readonly capabilities: ConnectorCapabilities;
   validateConfig(config: unknown): ValidationResult;

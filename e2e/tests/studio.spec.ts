@@ -103,7 +103,9 @@ test.describe('Studio Web-App (browser E2E)', () => {
     await expect(
       page.getByText('Microsoft 365 (SharePoint/OneDrive, read-only)', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('ACL-Snapshots', { exact: true })).toHaveCount(4);
+    await expect(page.getByText('DocuWare (Enterprise, read-only)', { exact: true })).toBeVisible();
+    await expect(page.getByText('WebDAV (HTTP/HTTPS, read-only)', { exact: true })).toBeVisible();
+    await expect(page.getByText('ACL-Snapshots', { exact: true })).toHaveCount(8);
     await expect(page.getByText('Quellen & Sync-API (H5.2)', { exact: true })).toBeVisible();
     await expect(
       page.getByText('POST /api/v1/workspaces/{ws}/sources/{id}/sync', { exact: true }),

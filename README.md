@@ -6,10 +6,10 @@ und CI-Gates.
 
 - **Dokumentation:** <https://403access.github.io/modular-ai-platform/>
 - **Status:** H5.1 Engineering Baseline, H5.2 Connector-SDK/Baseline-Konnektoren (SMB, Web, S3, M365
-  read-only), H5.3 Ingestion & Pipeline-Runner, H5.4 Hybrid-Index & Query-API und H5.5 Admin-Studio
-  & Referenz-Deployment (Compose-Profile, Doctor, Backup/Restore, Demo-Seed, Quickstart) sind als
-  Code-Baseline umgesetzt. Frische-VM-Installationsprotokoll, Usability-Test mit 3–5 Personen und
-  formale G1-Abnahme mit realen Modellen stehen als Betriebsaufgaben aus.
+  read-only), H5.3 Ingestion & Pipeline-Runner, H5.4 Hybrid-Index & Query-API, H5.5 Admin-Studio
+  & Referenz-Deployment sowie H6.1 Enterprise-Konnektoren (DocuWare, WebDAV, NFS, Exchange,
+  DATEV/SAP-Spikes) sind als Code-Baseline umgesetzt. Frische-VM-Installationsprotokoll,
+  Usability-Test, reale Modell-/Tenant-Abnahmen und formale G1-Abnahme stehen als Betriebsaufgaben aus.
 
 ## Tech-Stack
 
@@ -67,6 +67,7 @@ apps/
   web/                  Admin-Studio: Login (Service-Token/OIDC-PKCE), Quellen-Assistent, Pipelines, Playground, Evaluation, Mitglieder
   worker/               Bun-Worker: Postgres-Queue-Consumer (SKIP LOCKED), Heartbeats, Ingestion-Pipeline
   mock-llm/             Deterministischer OpenAI-kompatibler Mock (Chat, Embeddings, Rerank)
+  mock-enterprise/      Mock für DocuWare REST + WebDAV (Dev/E2E der Enterprise-Konnektoren)
 connectors/
   smb/                  SMB/CIFS: Pfadnormalisierung, Delta, NTFS-SID-ACLs (unauflösbar → partial)
   web/                  Web-Crawler: SSRF-Schutz, robots.txt, ETag/Hash-Delta, Größenlimits
@@ -228,7 +229,34 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
   Frische-VM-Installationsprotokoll, Usability-Test mit 3–5 Personen und formale G1-Abnahme
   bleiben Betriebsaufgaben vor einem Release-Tag.
 
-## API-Baseline (H5.5)
+## H6.1 – DACH-DMS- & Enterprise-Konnektoren
+
+- **DocuWare (`@map/connector-docuware`, Enterprise):** Token-Login, Kabinetts-Discovery und
+  paginierter Dokumentabruf, Indexfelder als normalisierte Metadaten (`doc_type`, `supplier`,
+  `invoice_no`, `amount`, `date`), Delta/Löschung, ACL-Mapping (User/Group/Role/Everyone, Deny,
+  unauflösbare Rechte ⇒ `partial`), 429-Retry und Contract-Tests.
+- **WebDAV (`@map/connector-webdav`):** rekursives PROPFIND, ETag/mtime-Delta, Include-/Exclude-
+  Globs, Löschung nur bei vollständigem Crawl, ACL-Header mit Default-/Public-Fallback und
+  fail-closed `partial`, Basic-Auth-Secret-Referenzen.
+- **NFS (`@map/connector-nfs`):** mount-basierter Scan mit mtime/Größe-Delta, POSIX-ACL-Parser
+  (`getfacl`) und konfigurierbarem User-/Group-Principal-Mapping; unauflösbare Identitäten ⇒
+  `partial`.
+- **Exchange Online (`@map/connector-exchange`, Enterprise):** Graph-Mail-Delta pro Postfach,
+  `@removed`-Löschung, Sensitivitäts-Blocklist, Postfach-ACL-Mapping, Token-Cache, 429-Retry;
+  Anhang-Extraktion ist bewusst nicht in V1.
+- **Editions-Gate & Katalog:** `MAP_EDITION=community|enterprise` (Community: SMB/Web/S3/M365/
+  WebDAV/NFS; Enterprise zusätzlich DocuWare/Exchange); Katalog und Studio zeigen Edition,
+  Reifegrad und Fähigkeiten. Der Referenz-Compose-Stack setzt `MAP_EDITION=enterprise`.
+- **Mock-Enterprise & E2E:** `apps/mock-enterprise` liefert DocuWare REST- und WebDAV-Endpunkte
+  für Dev/E2E; Playwright prüft Katalog-Metadaten, DocuWare-/WebDAV-Ingestion, ACL-Trennung in der
+  Query-API und unveränderte Delta-Läufe (22 E2E-Tests gesamt).
+- **DATEV/SAP-Spikes:** Go/No-Go-Entscheidungen und Partnerbedarf in
+  `docs/validierung/05-datev-sap-spikes.md` dokumentiert.
+- **Grenzen (bewusst offen):** realer DocuWare-Test-Tenant und 5.000-Dokumente-Pilot; realer
+  NFS-Mount/AD-ACL-Abgleich (H6.2); realer Exchange-Test-Tenant; finale kommerzielle Lizenzierung
+  der Enterprise-Module (ADR-014) nach Rechtsprüfung.
+
+## API-Baseline (H6.1)
 
 | Dienst | Port (Host) | Endpunkte |
 | --- | --- | --- |
@@ -274,10 +302,13 @@ Hono-APIs, Worker, PostgreSQL/pgvector via Drizzle, LiteLLM, Mock-LLM, SeaweedFS
   syncen, ACL-Abdeckung), Pipeline anlegen/validieren/publizieren + Dry-Run, Query-Playground mit
   Zitat und Feedback, G1-Report-Ansicht, Mitglieder-Basisverwaltung, `seed:demo`, `doctor`,
   Backup-Skript inklusive Restore-Test in temporäre Datenbank,
+- **H6.1 Enterprise-Konnektoren:** Katalog-Metadaten (Edition/Reifegrad), DocuWare-Ingestion mit
+  Indexfeldern/ACLs, Query-ACL-Trennung legal vs. HR, unveränderter Delta-Lauf, WebDAV-Ingestion
+  mit Header-ACL gegen `mock-enterprise`,
 - Browser-Flows: Live-Statuskarten, Fähigkeitslandkarte, Konnektoren-Katalog, Tab-Wechsel über
   Zustand, Dark-Mode-Toggle, keine `pageerror`s.
 
-Aktuell **20 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
+Aktuell **22 Playwright-Tests**; die Contract-Tests der vier Konnektoren laufen zusätzlich in
 `bun run test` (Web gegen lokalen HTTP-Server, S3 gegen Fake-Client, SMB gegen Fake-Transport,
 M365 gegen Mock-Graph inkl. 429-Retry).
 

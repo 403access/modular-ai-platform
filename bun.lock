@@ -32,11 +32,15 @@
       "version": "0.1.0",
       "dependencies": {
         "@map/api": "workspace:*",
+        "@map/connector-docuware": "workspace:*",
+        "@map/connector-exchange": "workspace:*",
         "@map/connector-m365": "workspace:*",
+        "@map/connector-nfs": "workspace:*",
         "@map/connector-s3": "workspace:*",
         "@map/connector-sdk": "workspace:*",
         "@map/connector-smb": "workspace:*",
         "@map/connector-web": "workspace:*",
+        "@map/connector-webdav": "workspace:*",
         "@map/core": "workspace:*",
         "@map/db": "workspace:*",
         "@map/domain": "workspace:*",
@@ -47,6 +51,18 @@
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
+      },
+    },
+    "apps/mock-enterprise": {
+      "name": "@map/mock-enterprise",
+      "version": "0.1.0",
+      "dependencies": {
+        "@map/core": "workspace:*",
+        "hono": "^5.0.3",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "@types/node": "^26.6.12",
       },
     },
     "apps/mock-llm": {
@@ -105,11 +121,15 @@
       "name": "@map/worker",
       "version": "0.1.0",
       "dependencies": {
+        "@map/connector-docuware": "workspace:*",
+        "@map/connector-exchange": "workspace:*",
         "@map/connector-m365": "workspace:*",
+        "@map/connector-nfs": "workspace:*",
         "@map/connector-s3": "workspace:*",
         "@map/connector-sdk": "workspace:*",
         "@map/connector-smb": "workspace:*",
         "@map/connector-web": "workspace:*",
+        "@map/connector-webdav": "workspace:*",
         "@map/core": "workspace:*",
         "@map/db": "workspace:*",
         "@map/domain": "workspace:*",
@@ -120,9 +140,48 @@
         "@types/bun": "^1.4.5",
       },
     },
+    "connectors/docuware": {
+      "name": "@map/connector-docuware",
+      "version": "0.1.0",
+      "dependencies": {
+        "@map/connector-sdk": "workspace:*",
+        "@map/core": "workspace:*",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "@types/node": "^26.6.12",
+      },
+    },
+    "connectors/exchange": {
+      "name": "@map/connector-exchange",
+      "version": "0.1.0",
+      "dependencies": {
+        "@map/connector-sdk": "workspace:*",
+        "@map/core": "workspace:*",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "@types/node": "^26.6.12",
+      },
+    },
     "connectors/m365": {
       "name": "@map/connector-m365",
       "version": "0.2.0",
+      "dependencies": {
+        "@map/connector-sdk": "workspace:*",
+        "@map/core": "workspace:*",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "@types/node": "^26.6.12",
+      },
+    },
+    "connectors/nfs": {
+      "name": "@map/connector-nfs",
+      "version": "0.1.0",
       "dependencies": {
         "@map/connector-sdk": "workspace:*",
         "@map/core": "workspace:*",
@@ -168,6 +227,19 @@
         "@map/connector-sdk": "workspace:*",
         "@map/core": "workspace:*",
         "linkedom": "^0.18.15",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "@types/node": "^26.6.12",
+      },
+    },
+    "connectors/webdav": {
+      "name": "@map/connector-webdav",
+      "version": "0.1.0",
+      "dependencies": {
+        "@map/connector-sdk": "workspace:*",
+        "@map/core": "workspace:*",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -957,7 +1029,13 @@
 
     "@map/api-client": ["@map/api-client@workspace:packages/api-client"],
 
+    "@map/connector-docuware": ["@map/connector-docuware@workspace:connectors/docuware"],
+
+    "@map/connector-exchange": ["@map/connector-exchange@workspace:connectors/exchange"],
+
     "@map/connector-m365": ["@map/connector-m365@workspace:connectors/m365"],
+
+    "@map/connector-nfs": ["@map/connector-nfs@workspace:connectors/nfs"],
 
     "@map/connector-s3": ["@map/connector-s3@workspace:connectors/s3"],
 
@@ -966,6 +1044,8 @@
     "@map/connector-smb": ["@map/connector-smb@workspace:connectors/smb"],
 
     "@map/connector-web": ["@map/connector-web@workspace:connectors/web"],
+
+    "@map/connector-webdav": ["@map/connector-webdav@workspace:connectors/webdav"],
 
     "@map/control-api": ["@map/control-api@workspace:apps/control-api"],
 
@@ -982,6 +1062,8 @@
     "@map/gateway-client": ["@map/gateway-client@workspace:packages/gateway-client"],
 
     "@map/index-adapters": ["@map/index-adapters@workspace:packages/index-adapters"],
+
+    "@map/mock-enterprise": ["@map/mock-enterprise@workspace:apps/mock-enterprise"],
 
     "@map/mock-llm": ["@map/mock-llm@workspace:apps/mock-llm"],
 

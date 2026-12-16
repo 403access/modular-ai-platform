@@ -21,7 +21,11 @@
     "@map/db": "workspace:*",
     "@map/domain": "workspace:*",
     "@map/gateway-client": "workspace:*",
-    "@map/pipeline": "workspace:*"
+    "@map/pipeline": "workspace:*",
+    "@map/connector-docuware": "workspace:*",
+    "@map/connector-webdav": "workspace:*",
+    "@map/connector-nfs": "workspace:*",
+    "@map/connector-exchange": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5"
