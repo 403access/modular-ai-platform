@@ -72,6 +72,11 @@ services:
       <<: *app-healthcheck
 
   litellm:
+    # Admin UI: /ui (optional Chat UI /ui/chat). Kein Host-Port in diesem Stack;
+    # der Zugriff läuft über das Coolify-Domain-Mapping (Tailnet-Caddy -> Traefik).
+    # expose liefert Coolify den Backend-Port für Traefik (loadbalancer.server.port).
+    expose:
+      - "4000"
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.litellm
