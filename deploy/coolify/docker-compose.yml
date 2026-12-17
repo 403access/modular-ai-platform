@@ -1,0 +1,229 @@
+name: modular-ai-platform
+
+# Coolify-Produktionsstack (Core-Profil ohne Dev-Host-Ports).
+# Build-Kontext ist das Repository-Root; Coolify setzt die Basis auf deploy/coolify.
+
+x-app-build: &app-build
+  context: ../..
+  dockerfile: deploy/docker/Dockerfile.app
+
+x-app-healthcheck: &app-healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-map}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-map}
+      POSTGRES_DB: ${POSTGRES_DB:-map}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-map} -d ${POSTGRES_DB:-map}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  object-store:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: ["server", "-s3", "-volume", "-master", "-filer", "-dir=/data", "-s3.port=8333"]
+    volumes:
+      - objectdata:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8333/ >/dev/null && curl -fsS http://127.0.0.1:9333/dir/status | grep -q '\"Url\":'",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 5s
+
+  mock-llm:
+    build: *app-build
+    restart: unless-stopped
+    command: ["bun", "run", "apps/mock-llm/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: development
+      MOCK_LLM_PORT: 8090
+      MOCK_EMBEDDING_DIM: 1024
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8090/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  litellm:
+    # Admin UI: /ui (optional Chat UI /ui/chat). Kein Host-Port in diesem Stack;
+    # der Zugriff läuft über das Coolify-Domain-Mapping (Tailnet-Caddy -> Traefik).
+    # expose liefert Coolify den Backend-Port für Traefik (loadbalancer.server.port).
+    expose:
+      - "4000"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    environment:
+      LITELLM_MASTER_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      LITELLM_LOG: INFO
+      STORE_MODEL_IN_DB: "False"
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  migrate:
+    build: *app-build
+    command: ["bun", "run", "--cwd", "packages/db", "db:migrate"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  control-api:
+    build: *app-build
+    restart: unless-stopped
+    command: ["bun", "run", "apps/control-api/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      MAP_EDITION: ${MAP_EDITION:-enterprise}
+      DOCUWARE_USER: ${DOCUWARE_USER:-demo}
+      DOCUWARE_PASSWORD: ${DOCUWARE_PASSWORD:-demo}
+      CONTROL_API_PORT: 8000
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  query-api:
+    build: *app-build
+    restart: unless-stopped
+    command: ["bun", "run", "apps/query-api/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      QUERY_API_PORT: 8000
+      QUERY_API_TOKEN_SECRET: ${QUERY_API_TOKEN_SECRET:-map-dev-query-token-secret-change-me}
+      AI_GATEWAY_URL: http://litellm:4000
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-mock-embed}
+      QUERY_CHAT_MODEL: ${QUERY_CHAT_MODEL:-mock-chat}
+      QUERY_RERANK_MODEL: ${QUERY_RERANK_MODEL:-mock-rerank}
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      litellm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  worker:
+    build: *app-build
+    restart: unless-stopped
+    command: ["bun", "run", "apps/worker/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      MAP_VERSION: ${MAP_VERSION:-0.1.0}
+      MAP_EDITION: ${MAP_EDITION:-enterprise}
+      DOCUWARE_USER: ${DOCUWARE_USER:-demo}
+      DOCUWARE_PASSWORD: ${DOCUWARE_PASSWORD:-demo}
+      WORKER_HEALTH_PORT: 8000
+      WORKER_HEARTBEAT_MS: ${WORKER_HEARTBEAT_MS:-30000}
+      WORKER_POLL_MS: ${WORKER_POLL_MS:-250}
+      WORKER_VISIBILITY_TIMEOUT_MS: ${WORKER_VISIBILITY_TIMEOUT_MS:-60000}
+      EMBEDDING_MODEL_ID: ${EMBEDDING_MODEL_ID:-mock-embed}
+      AI_GATEWAY_URL: http://litellm:4000
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/${POSTGRES_DB:-map}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      litellm:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "80"
+    depends_on:
+      control-api:
+        condition: service_healthy
+      query-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  mock-enterprise:
+    build: *app-build
+    restart: unless-stopped
+    command: ["bun", "run", "apps/mock-enterprise/src/index.ts"]
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: development
+      MOCK_ENTERPRISE_PORT: 8091
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8091/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      <<: *app-healthcheck
+
+volumes:
+  pgdata:
+  redisdata:
+  objectdata:

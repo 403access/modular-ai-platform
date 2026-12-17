@@ -3,7 +3,7 @@ title: Quickstart – Referenz-Deployment & Admin-Studio
 sidebar_label: Quickstart (H5.5)
 sidebar_position: 6
 slug: /betrieb/quickstart
-description: Schnellstart der Modular AI Platform mit Docker Compose (Core/ Minimal/ Local-AI), Admin-Studio, Demo-Daten, Doctor, Backup/Restore und Troubleshooting.
+description: Schnellstart der Modular AI Platform mit Docker Compose (Core/ Minimal/ Local-AI), Admin-Studio, LiteLLM Admin UI, Demo-Daten, Doctor, Backup/Restore und Troubleshooting.
 ---
 
 # Quickstart – Referenz-Deployment & Admin-Studio
@@ -31,6 +31,7 @@ Endpunkte:
 - Studio: <http://localhost:8088>
 - Control API: `http://localhost:8001/healthz` · Query API: `http://localhost:8002/healthz`
 - Worker: `http://localhost:8003/healthz` · LiteLLM: `http://localhost:4000/health/liveliness`
+- LiteLLM Admin UI: <http://localhost:4000/ui> (Login `admin` / `AI_GATEWAY_API_KEY`, Dev-Default `sk-map-dev`)
 
 Profile:
 - `minimal`: API/Worker/Web/DB/Redis/LiteLLM ohne S3-Objektspeicher
@@ -94,7 +95,34 @@ Die Modelle werden beim ersten Start heruntergeladen (`hfcache`-Volume). Mindest
 GPU mit 24–48 GB VRAM für das 7B-Modell, 16–32 GB RAM für TEI, 1 TB SSD. Die Modellwahl muss auf
 G1-Referenzhardware noch kalibriert werden (siehe Abnahmebericht).
 
-## 7. Troubleshooting
+## 7. LiteLLM Admin UI & Modell-Gateway
+
+LiteLLM bringt eine offizielle, in den Proxy integrierte Admin-Oberfläche mit; es ist kein
+separater Dienst. Unter `<gateway>/ui` lassen sich Modelle, virtuelle Keys, Nutzer/Teams,
+Budgets/Spend und Logs verwalten; optional gibt es eine Chat-Oberfläche unter `/ui/chat` (Beta).
+
+- **Lokal (Compose/Dev):** <http://localhost:4000/ui>. Login mit `UI_USERNAME`/`UI_PASSWORD`
+  oder – solange `UI_PASSWORD` nicht gesetzt ist – `admin` und dem Master-Key
+  (`AI_GATEWAY_API_KEY`, Dev-Default `sk-map-dev`).
+- **Coolify-Referenzdeployment:** <https://litellm.modular.intern.olimo.me/> (nur Tailnet,
+  nicht über den öffentlichen Cloudflare-Tunnel). Auf dem NixOS-Host terminiert Caddy TLS auf
+  Loopback; der Service `litellm.modular` in `olimo-me.nix` ergänzt das SAN
+  `litellm.modular.intern.olimo.me` und proxied mit `Host: litellm.modular.olimo.me` an
+  Coolify/Traefik. In der Coolify-App steht dafür `litellm -> http://litellm.modular.olimo.me`
+  in `docker_compose_domains`; `deploy/coolify/README.md` beschreibt die Konfiguration.
+- **Voraussetzungen und Grenzen:** Ein gesetzter Master-Key (`LITELLM_MASTER_KEY`) ist Pflicht.
+  Ohne `DATABASE_URL` startet die UI, meldet aber `GET /health/readiness` mit
+  `"db": "Not connected"`; virtuelle Keys, Nutzer/Teams, Spend-Tracking und in der DB
+  gespeicherte Modelle benötigen eine Postgres-Anbindung inklusive LiteLLM-Migrationen (und
+  für DB-Modelle `STORE_MODEL_IN_DB=True`). Im Coolify-Stack ist derzeit bewusst keine
+  LiteLLM-Datenbank verdrahtet (`STORE_MODEL_IN_DB=False`).
+- **Härtung vor Produktion:** Der Login über `UI_USERNAME`/`UI_PASSWORD` bzw. den Master-Key
+  ist nur ein Bootstrap-Pfad. Danach einen `proxy_admin`-Account anlegen und in der
+  LiteLLM-Konfiguration `general_settings.disable_env_credential_login: true` setzen; optional
+  `ui_access_mode: "admin_only"`, SSO oder `DISABLE_ADMIN_UI=True`. Die UI niemals ohne
+  Tailnet-/Proxy-Authentifizierung öffentlich exponieren.
+
+## 8. Troubleshooting
 
 - `bun run doctor` zeigt nicht erreichbare Services als `warn`; mit `--strict` schlägt der Check fehl.
 - Ports belegt? `.env` aus `.env.example` kopieren und `CONTROL_API_PORT`, `QUERY_API_PORT`,
@@ -103,3 +131,6 @@ G1-Referenzhardware noch kalibriert werden (siehe Abnahmebericht).
 - Studio-Login schlägt fehl: Token muss drei JWT-Teile besitzen und Rolle `query:read` enthalten.
 - Worker verarbeitet Sync nicht? `docker compose --profile core ... logs worker` und
   `bun run doctor` prüfen; Migrationen laufen über den einmaligen `migrate`-Service.
+- LiteLLM Admin UI nicht erreichbar? Tailnet-Verbindung, Caddy-Site
+  `litellm.modular.intern.olimo.me` und das Coolify-Domain-Mapping
+  (`http://litellm.modular.olimo.me`) prüfen.
