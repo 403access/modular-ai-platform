@@ -44,6 +44,7 @@ make up
 # Worker:          http://localhost:8003/healthz
 # Mock-LLM:        http://localhost:8090/healthz
 # LiteLLM-Gateway: http://localhost:4000/health/liveliness
+# LiteLLM Admin UI: http://localhost:4000/ui (Login: admin / AI_GATEWAY_API_KEY)
 # S3 (SeaweedFS):  http://localhost:9000
 make logs   # Logs ansehen
 make down   # Stack stoppen
@@ -88,7 +89,9 @@ packages/
   eval-harness/         Eval-CLI, G0/G1/G4-Datasets, Recall/Faithfulness/Citation-Precision/p95, ACL-Gate, Reports
 deploy/
   compose/              docker-compose.yml + LiteLLM-Dev-Konfiguration
+  coolify/              Coolify-Produktionsstack (Core ohne Dev-Ports) + Betriebsdoku
   docker/Dockerfile.app Gemeinsames Runtime-Image für Bun-Apps
+  docker/Dockerfile.litellm  LiteLLM-Image mit eingebetteter config.yaml
   nginx/default.conf    Reverse Proxy für die Web-App
   e2e-site/             Statische Fixture-Seite für Web-Connector-E2E (robots.txt, Seiten)
   compose/Caddyfile     Optionaler TLS-Reverse-Proxy (Profil tls)
@@ -215,6 +218,15 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
   `local-ai` (vLLM/TEI-Embedding/TEI-Rerank mit LiteLLM-Routen `local-chat`/`local-embed`/
   `local-rerank`), `tls` (Caddy-Reverse-Proxy mit TLS); `make up` nutzt `--profile core`.
   Mindestressourcen und Modellwahl sind in der Betriebsdoku beschrieben.
+- **LiteLLM Admin UI:** Der LiteLLM-Proxy bringt eine offizielle Admin-Oberfläche unter `/ui`
+  mit (Modelle, virtuelle Keys, Nutzer/Teams, Budgets/Spend, Logs, Settings; optionales
+  Chat-UI `/ui/chat` als Beta). Lokal: <http://localhost:4000/ui> (Login `admin` +
+  `AI_GATEWAY_API_KEY`, Dev-Default `sk-map-dev`). Im Coolify-Referenzdeployment ist die UI
+  ausschließlich über Tailscale unter <https://litellm.modular.intern.olimo.me/> erreichbar;
+  Caddy setzt dafür ein Zertifikat mit SAN und proxied mit `Host: litellm.modular.olimo.me`
+  an Coolify/Traefik. Betriebsdetails, DB-Grenzen und Hardening stehen in
+  `docs/betrieb/06-quickstart.md`, `deploy/coolify/README.md` und
+  `docs/technische-architektur/05-ki-gateway-und-governance.md`.
 - **Betriebswerkzeuge:** `doctor` prüft Runtime, Docker, Compose-Konfiguration, freien Speicher,
   Service-Erreichbarkeit, DB-Migrationen, Secret-Hygiene und TLS-Konfiguration;
   `ops:backup`/`ops:restore` sichern bzw. restoren PostgreSQL mit Manifest/SHA-256 und
@@ -264,7 +276,7 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
 | Query API | 8002 | `GET /healthz`, `GET /readyz`, `GET /api/v1/query/health` (`pipelineReady=true`), `POST /api/v1/query` (Auth, Answer, SSE), `POST /api/v1/query/{id}/feedback` |
 | Worker | 8003 | `GET /healthz`, `GET /readyz` |
 | Mock-LLM | 8090 | `GET /healthz`, `POST /v1/chat/completions`, `POST /v1/embeddings`, `POST /v1/rerank` |
-| LiteLLM | 4000 | OpenAI-kompatible Routen `mock-chat`, `mock-embed`, `mock-rerank` (Master-Key `sk-map-dev` in Dev) |
+| LiteLLM | 4000 | OpenAI-kompatible Routen `mock-chat`, `mock-embed`, `mock-rerank` (Master-Key `sk-map-dev` in Dev), Admin UI unter `/ui` (im Coolify-Stack tailnet-only via `https://litellm.modular.intern.olimo.me/`) |
 
 Fehlerantworten folgen RFC 9457 (`application/problem+json`) mit `trace_id`; jede Antwort trägt
 `X-Request-ID`. Die Query-API authentifiziert per Service-Token, bindet jeden Request an den

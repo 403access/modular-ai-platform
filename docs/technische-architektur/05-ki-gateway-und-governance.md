@@ -155,6 +155,29 @@ litellm_settings:
   drop_params: true
 ```
 
+### 3.4 LiteLLM Admin UI (offizielles Admin-Panel)
+
+LiteLLM Proxy bringt eine offizielle Admin-UI mit (kein separater Dienst). Sie ist unter
+`<gateway-base-url>/ui` erreichbar und deckt die Governance-/Betriebskonfiguration ab:
+Modelle und Provider-Credentials, virtuelle Keys, Nutzer/Teams, Budget- und Spend-Übersichten,
+Request-Logs und Gateway-Settings; optional `/ui/chat` (Beta, seit v1.92 in neueren Releases
+standardmäßig aktiv). Voraussetzung ist ein gesetzter Master-Key (`LITELLM_MASTER_KEY`); für
+DB-gestützte Funktionen wie virtuelle Keys, Nutzer, Spend-Tracking und in der DB gespeicherte
+Modelle zusätzlich `DATABASE_URL` (Postgres inkl. LiteLLM-Migrationen) und ggf.
+`STORE_MODEL_IN_DB=True`.
+
+Der initiale Env-Login (`UI_USERNAME`/`UI_PASSWORD` bzw. der Master-Key als Passwort) ist nur
+für das Bootstrap gedacht. Danach sollte ein `proxy_admin`-Account angelegt und
+`general_settings.disable_env_credential_login: true` gesetzt werden; weitere Optionen sind
+`ui_access_mode: "admin_only"`, SSO und `DISABLE_ADMIN_UI=True`. Änderungen über die UI sind
+Admin-Aktionen und müssen wie alle Gateway-Konfigurationsänderungen auditierbar bleiben.
+
+Im Coolify-Referenzdeployment wird die UI ausschließlich über den Tailnet-Namespace
+`https://litellm.modular.intern.olimo.me/` exponiert (Caddy → Coolify/Traefik, Host
+`litellm.modular.olimo.me`) und ist nicht Teil des öffentlichen Cloudflare-Tunnels; lokal ist
+sie unter `http://localhost:4000/ui` erreichbar. Aktuelle DB-Anbindung und Betriebsdetails
+stehen im Quickstart (`docs/betrieb/06-quickstart.md`).
+
 > Die konkreten Modellnamen sind Platzhalter und werden in H5/H6 anhand von Evaluations-
 > ergebnissen, Lizenzbedingungen und Hardware ausgewählt.
 
