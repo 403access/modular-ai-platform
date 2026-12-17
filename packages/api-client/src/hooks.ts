@@ -40,6 +40,16 @@ export function useWorkspaces(client: ApiClient = defaultApiClient) {
     queryFn: () => client.listWorkspaces(),
     staleTime: 30_000,
     retry: 1,
+    // Die Workspace-Liste kann beim ersten Seitenaufruf noch leer sein (z. B. während
+    // Migrations-/Seed-Läufe). Dann automatisch nachladen, statt den leeren Dropdown
+    // bis zum manuellen Browser-Reload stehen zu lassen.
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: (query) => {
+      if (query.state.status === 'error') return 10_000;
+      const items = query.state.data?.items;
+      return items !== undefined && items.length === 0 ? 10_000 : false;
+    },
   });
 }
 

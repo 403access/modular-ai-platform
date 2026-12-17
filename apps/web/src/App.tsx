@@ -971,14 +971,25 @@ export function App() {
       .catch(() => undefined);
   }, [token, setToken]);
 
-  const firstWorkspaceId = workspaces.data?.items[0]?.id ?? null;
+  const workspaceItems = workspaces.data?.items ?? [];
   useEffect(() => {
-    if (workspaceId === null && firstWorkspaceId !== null) setWorkspaceId(firstWorkspaceId);
-  }, [workspaceId, firstWorkspaceId]);
+    if (workspaceItems.length === 0) return;
+    if (workspaceId === null || !workspaceItems.some((workspace) => workspace.id === workspaceId)) {
+      setWorkspaceId(workspaceItems[0]?.id ?? null);
+    }
+  }, [workspaceId, workspaceItems]);
 
   if (token === null) {
     return <LoginScreen />;
   }
+
+  const workspacePlaceholder = workspaces.isLoading
+    ? 'Workspace wird geladen …'
+    : workspaces.error !== null
+      ? 'Workspace-Liste nicht verfügbar'
+      : workspaceItems.length === 0
+        ? 'Kein Workspace vorhanden'
+        : null;
 
   const docsUrl = systemInfo.data?.docsUrl ?? DOCS_FALLBACK_URL;
   const infoError =
@@ -1006,14 +1017,33 @@ export function App() {
               aria-label="Workspace auswählen"
               className={`${INPUT_CLASS} w-auto max-w-52 py-1.5 text-xs`}
               value={workspaceId ?? ''}
+              onFocus={() => {
+                if (workspaces.error !== null || workspaceItems.length === 0) {
+                  void workspaces.refetch();
+                }
+              }}
               onChange={(event) => setWorkspaceId(event.target.value || null)}
             >
-              {(workspaces.data?.items ?? []).map((workspace) => (
+              {workspacePlaceholder !== null && <option value="">{workspacePlaceholder}</option>}
+              {workspaceItems.map((workspace) => (
                 <option key={workspace.id} value={workspace.id}>
                   {workspace.name}
                 </option>
               ))}
             </select>
+            {!workspaces.isLoading &&
+              (workspaces.error !== null || workspaceItems.length === 0) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Workspaces neu laden"
+                  onClick={() => void workspaces.refetch()}
+                  disabled={workspaces.isFetching}
+                >
+                  <RefreshCw className={cn(workspaces.isFetching && 'animate-spin')} />
+                  Neu laden
+                </Button>
+              )}
             <Badge variant="secondary" className="hidden text-xs md:inline-flex">
               {claims?.sub ?? 'Token'} · {claims?.roles?.join(', ') ?? 'keine Rolle'}
             </Badge>
