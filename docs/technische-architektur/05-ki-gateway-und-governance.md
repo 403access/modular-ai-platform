@@ -164,7 +164,8 @@ Request-Logs und Gateway-Settings; optional `/ui/chat` (Beta, seit v1.92 in neue
 standardmäßig aktiv). Voraussetzung ist ein gesetzter Master-Key (`LITELLM_MASTER_KEY`); für
 DB-gestützte Funktionen wie virtuelle Keys, Nutzer, Spend-Tracking und in der DB gespeicherte
 Modelle zusätzlich `DATABASE_URL` (Postgres inkl. LiteLLM-Migrationen) und ggf.
-`STORE_MODEL_IN_DB=True`.
+`STORE_MODEL_IN_DB=True`. Der Referenz-Compose-Stack legt dafür eine dedizierte Datenbank
+`litellm` an (`litellm-db-init`) und führt die LiteLLM-Migrationen vor dem Start aus.
 
 Der initiale Env-Login (`UI_USERNAME`/`UI_PASSWORD` bzw. der Master-Key als Passwort) ist nur
 für das Bootstrap gedacht. Danach sollte ein `proxy_admin`-Account angelegt und

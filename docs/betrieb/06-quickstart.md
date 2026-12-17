@@ -110,12 +110,13 @@ Budgets/Spend und Logs verwalten; optional gibt es eine Chat-Oberfläche unter `
   `litellm.modular.intern.olimo.me` und proxied mit `Host: litellm.modular.olimo.me` an
   Coolify/Traefik. In der Coolify-App steht dafür `litellm -> http://litellm.modular.olimo.me`
   in `docker_compose_domains`; `deploy/coolify/README.md` beschreibt die Konfiguration.
-- **Voraussetzungen und Grenzen:** Ein gesetzter Master-Key (`LITELLM_MASTER_KEY`) ist Pflicht.
-  Ohne `DATABASE_URL` startet die UI, meldet aber `GET /health/readiness` mit
-  `"db": "Not connected"`; virtuelle Keys, Nutzer/Teams, Spend-Tracking und in der DB
-  gespeicherte Modelle benötigen eine Postgres-Anbindung inklusive LiteLLM-Migrationen (und
-  für DB-Modelle `STORE_MODEL_IN_DB=True`). Im Coolify-Stack ist derzeit bewusst keine
-  LiteLLM-Datenbank verdrahtet (`STORE_MODEL_IN_DB=False`).
+- **Datenbank und Grenzen:** Ein gesetzter Master-Key (`LITELLM_MASTER_KEY`) ist Pflicht; der
+  Login der Admin-UI benötigt zusätzlich eine Postgres-Anbindung (ohne DB erscheint
+  „Not connected to DB!“). Der Compose-Stack legt über den einmaligen Job `litellm-db-init`
+  eine dedizierte Datenbank `litellm` an, setzt `DATABASE_URL` für LiteLLM und führt vor dem
+  Start die LiteLLM-Prisma-Migrationen aus; danach meldet `GET /health/readiness` eine
+  verbundene DB. `STORE_MODEL_IN_DB=False` lässt die Modellrouten weiterhin in
+  `config.yaml`; virtuelle Keys, Nutzer/Teams und Spend-Tracking nutzen die Datenbank.
 - **Härtung vor Produktion:** Der Login über `UI_USERNAME`/`UI_PASSWORD` bzw. den Master-Key
   ist nur ein Bootstrap-Pfad. Danach einen `proxy_admin`-Account anlegen und in der
   LiteLLM-Konfiguration `general_settings.disable_env_credential_login: true` setzen; optional
