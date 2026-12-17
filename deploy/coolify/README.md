@@ -66,9 +66,9 @@ Master-Key (`LITELLM_MASTER_KEY`, hier `AI_GATEWAY_API_KEY` aus den Coolify-Umge
 Dieser Env-Login ist nur für das Bootstrap gedacht; vor Produktion einen `proxy_admin`-Account
 anlegen und `general_settings.disable_env_credential_login: true` setzen.
 
-**Datenbankgrenze:** Der Service setzt aktuell `STORE_MODEL_IN_DB: "False"` und hat kein
-`DATABASE_URL`. Die UI ist erreichbar, `GET /health/readiness` meldet aber
-`"db": "Not connected"`. Funktionen wie virtuelle Keys, Nutzer/Teams, Spend-Tracking und in der
-DB gespeicherte Modelle benötigen eine Postgres-Anbindung inklusive LiteLLM-Migrationen
-(`DATABASE_URL`, ggf. `STORE_MODEL_IN_DB=True`). Die Tailnet-Beschränkung und die
-Bootstrap-Härtung gelten unabhängig davon.
+**Datenbank:** Der Stack legt über den einmaligen Job `litellm-db-init` eine dedizierte
+Postgres-Datenbank `litellm` an. Der `litellm`-Service erhält `DATABASE_URL` und führt vor dem
+Start `python -m litellm.runtime.migrations.run` aus; ohne DB verweigert die Admin-UI den Login
+mit „Not connected to DB!“. `STORE_MODEL_IN_DB=False` hält die Modellrouten in `config.yaml`;
+virtuelle Keys, Nutzer/Teams und Spend-Tracking werden in der DB gespeichert. Die
+Tailnet-Beschränkung und die Bootstrap-Härtung gelten unabhängig davon.

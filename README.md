@@ -224,7 +224,7 @@ src/, static/           Docusaurus-Site (Landingpage, Styles)
   `AI_GATEWAY_API_KEY`, Dev-Default `sk-map-dev`). Im Coolify-Referenzdeployment ist die UI
   ausschließlich über Tailscale unter <https://litellm.modular.intern.olimo.me/> erreichbar;
   Caddy setzt dafür ein Zertifikat mit SAN und proxied mit `Host: litellm.modular.olimo.me`
-  an Coolify/Traefik. Betriebsdetails, DB-Grenzen und Hardening stehen in
+  an Coolify/Traefik. Betriebsdetails, DB-Anbindung und Hardening stehen in
   `docs/betrieb/06-quickstart.md`, `deploy/coolify/README.md` und
   `docs/technische-architektur/05-ki-gateway-und-governance.md`.
 - **Betriebswerkzeuge:** `doctor` prüft Runtime, Docker, Compose-Konfiguration, freien Speicher,

@@ -82,20 +82,48 @@ services:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:8090/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       <<: *app-healthcheck
 
+  litellm-db-init:
+    profiles: ["minimal", "core", "local-ai"]
+    image: pgvector/pgvector:pg16
+    restart: "no"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-map}
+    command:
+      - sh
+      - -c
+      - >
+        psql -h postgres -U ${POSTGRES_USER:-map} -d ${POSTGRES_DB:-map} -tAc
+        "SELECT 1 FROM pg_database WHERE datname='litellm'" | grep -q 1 ||
+        psql -h postgres -U ${POSTGRES_USER:-map} -d ${POSTGRES_DB:-map} -c
+        "CREATE DATABASE litellm"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   litellm:
     profiles: ["minimal", "core", "local-ai"]
     image: ghcr.io/berriai/litellm:main-stable
-    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    command:
+      [
+        "sh",
+        "-c",
+        "python -m litellm.runtime.migrations.run && exec /app/docker-entrypoint.sh --config /app/config.yaml --port 4000 --host 0.0.0.0",
+      ]
     environment:
       LITELLM_MASTER_KEY: ${AI_GATEWAY_API_KEY:-sk-map-dev}
       LITELLM_LOG: INFO
       STORE_MODEL_IN_DB: "False"
+      DATABASE_URL: postgres://${POSTGRES_USER:-map}:${POSTGRES_PASSWORD:-map}@postgres:5432/litellm
       # LiteLLM ist ein Python-Sidecar; die Produkt-APIs bleiben Bun/TypeScript (ADR-016).
     volumes:
       - ./litellm/config.yaml:/app/config.yaml:ro
     ports:
       - "${AI_GATEWAY_PORT:-4000}:4000"
     depends_on:
+      postgres:
+        condition: service_healthy
+      litellm-db-init:
+        condition: service_completed_successfully
       mock-llm:
         condition: service_healthy
     healthcheck:
